@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, useOutletContext } from 'react-router-dom';
+import { Routes, Route, Navigate, useOutletContext } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
 import { Home } from '../pages/Home';
 import { ExplorePage } from '../pages/Explore';
@@ -8,13 +8,10 @@ import { CommunityDetails } from '../pages/Communities/CommunityDetails';
 import { CreateCommunity } from '../pages/Communities/CreateCommunity';
 import { DiscussionDetails } from '../pages/Discussion/DiscussionDetails';
 import { CreatePostPage } from '../pages/CreatePost';
-import { EventsPage } from '../pages/Events';
-import { PeoplePage } from '../pages/People';
 import { ProfilePage } from '../pages/Profile';
 import { SavedPage } from '../pages/Saved';
 import { MyDiscussionsPage } from '../pages/MyDiscussions';
 import { NotificationsPage } from '../pages/Notifications';
-import { MessagesPage } from '../pages/Messages';
 import { SearchPage } from '../pages/Search';
 import { SettingsPage } from '../pages/Settings';
 import { LoginPage } from '../pages/Auth/Login';
@@ -57,15 +54,15 @@ export const AppRoutes = () => {
         <Route path="discussions/:id" element={<DiscussionDetails />} />
         <Route path="post/:id" element={<DiscussionDetails />} />
         <Route path="create" element={<CreatePostPage />} />
-        <Route path="events" element={<EventsPage />} />
-        <Route path="events/:id" element={<EventsPage />} />
-        <Route path="people" element={<PeoplePage />} />
+        <Route path="events" element={<Navigate to="/" replace />} />
+        <Route path="events/:id" element={<Navigate to="/" replace />} />
+        <Route path="people" element={<Navigate to="/" replace />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="profile/:id" element={<ProfilePage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="my-discussions" element={<MyDiscussionsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="messages" element={<MessagesPage />} />
+        <Route path="messages" element={<Navigate to="/" replace />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
