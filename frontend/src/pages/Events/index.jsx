@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { eventsApi, communitiesApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { Icon } from '../../components/common/Icons';
@@ -22,6 +23,7 @@ const isEventOrganizer = (event, userId) =>
 
 export const EventsPage = () => {
   const { user } = useAuth();
+  const location = useLocation();
   const [events, setEvents] = useState([]);
   const [communities, setCommunities] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export const EventsPage = () => {
   });
 
   const creatableCommunities = useMemo(
-    () => communities.filter((community) => ['owner', 'moderator'].includes(community.currentUserRole)),
+    () => communities.filter((community) => user?.role === 'admin' || ['owner', 'moderator'].includes(String(community.currentUserRole || '').toLowerCase())),
     [communities]
   );
   const categories = useMemo(
@@ -95,6 +97,18 @@ export const EventsPage = () => {
   };
 
   useEffect(() => { loadEvents(); }, [user?._id]);
+
+  useEffect(() => {
+    const communityId = location.state?.openCreateForCommunity;
+    if (!communityId || loading || !communities.length) return;
+    const allowed = creatableCommunities.some((community) => String(community._id) === String(communityId));
+    if (allowed) {
+      setCreateForm((form) => ({ ...form, community: String(communityId) }));
+      setCreateError('');
+      setShowCreate(true);
+    }
+    window.history.replaceState({}, document.title, location.pathname);
+  }, [location.key, location.state, loading, communities, creatableCommunities]);
 
   const todayKey = localDateValue(new Date());
   const filteredEvents = useMemo(() => {
