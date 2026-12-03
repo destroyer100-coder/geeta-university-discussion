@@ -317,6 +317,18 @@ export const EventsPage = () => {
         ) : null}
       />
 
+      {user ? (
+        <div className="events-create-bar">
+          <div>
+            <strong>Organising something on campus?</strong>
+            <span>Share your event with the university community.</span>
+          </div>
+          <button type="button" className="btn btn-primary events-create-button" onClick={() => { setCreateError(''); setCreateSuccess(''); setShowCreate(true); }}>
+            <Icon name="plus" size={18} /> Create Event
+          </button>
+        </div>
+      ) : null}
+
       <div className="events-workspace">
       <main className="events-main">
       <div className="page-tabs event-scope-tabs" role="tablist" aria-label="Event views">
