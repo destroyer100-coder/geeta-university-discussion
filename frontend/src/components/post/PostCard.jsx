@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../common/Icons';
 import { useAuth } from '../../context/AuthContext';
+import { postsApi, pollsApi } from '../../services/api';
 
 const readPostPreviews = () => {
   try { return JSON.parse(localStorage.getItem('guf-post-action-preview') || '{}'); } catch { return {}; }
@@ -30,86 +31,90 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
     setCurrentPost(applyPostPreview(post));
   }, [post]);
 
-  // All discussion actions below are frontend previews for this phase.
-  // They update component state and localStorage only; no write API is called.
-  const handleLike = (e) => {
+  const showActionError = (error) => window.alert(error?.message || 'This action could not be completed. Please try again.');
+
+  const handleLike = async (e) => {
     e.preventDefault();
+    if (!user) return window.alert('Please sign in to like discussions.');
     if (isLiking) return;
     setIsLiking(true);
-    const liked = !currentPost.isLiked;
-    const count = currentPost.likesCount ?? (currentPost.likes?.length || 0);
-    const patch = { isLiked: liked, likesCount: liked ? count + 1 : Math.max(0, count - 1) };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setIsLiking(false);
+    try {
+      const result = await postsApi.like(currentPost._id);
+      setCurrentPost((current) => ({ ...current, isLiked: Boolean(result.liked), likesCount: Number(result.likesCount || 0) }));
+    } catch (error) { showActionError(error); }
+    finally { setIsLiking(false); }
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    if (!user) return window.alert('Please sign in to save discussions.');
     if (isSaving) return;
     setIsSaving(true);
-    const saved = !currentPost.isSaved;
-    const count = currentPost.savesCount ?? (currentPost.saves?.length || 0);
-    const patch = { isSaved: saved, savesCount: saved ? count + 1 : Math.max(0, count - 1) };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setIsSaving(false);
+    try {
+      const result = await postsApi.save(currentPost._id);
+      setCurrentPost((current) => ({ ...current, isSaved: Boolean(result.saved), savesCount: Number(result.savesCount || 0) }));
+      if (onPostUpdated) onPostUpdated();
+    } catch (error) { showActionError(error); }
+    finally { setIsSaving(false); }
   };
 
-  const handleHelpful = (e) => {
+  const handleHelpful = async (e) => {
     e.preventDefault();
+    if (!user) return window.alert('Please sign in to vote this discussion as helpful.');
     if (isHelpfulVoting) return;
     setIsHelpfulVoting(true);
-    const helpful = !currentPost.isHelpful;
-    const count = currentPost.helpfulCount ?? (currentPost.helpfulVotes?.length || 0);
-    const patch = { isHelpful: helpful, helpfulCount: helpful ? count + 1 : Math.max(0, count - 1) };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setIsHelpfulVoting(false);
+    try {
+      const result = await postsApi.helpful(currentPost._id);
+      setCurrentPost((current) => ({ ...current, isHelpful: Boolean(result.helpful), helpfulCount: Number(result.helpfulCount || 0) }));
+    } catch (error) { showActionError(error); }
+    finally { setIsHelpfulVoting(false); }
   };
 
-  const handleTogglePin = () => {
+  const handleTogglePin = async () => {
     if (actionLoading) return;
     setActionLoading(true);
-    const patch = { isPinned: !currentPost.isPinned };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setActionLoading(false);
+    try {
+      const result = await postsApi.pin(currentPost._id);
+      setCurrentPost((current) => ({ ...current, isPinned: Boolean(result.isPinned) }));
+      if (onPostUpdated) onPostUpdated();
+    } catch (error) { showActionError(error); }
+    finally { setActionLoading(false); }
   };
 
-  const handleToggleLock = () => {
+  const handleToggleLock = async () => {
     if (actionLoading) return;
     setActionLoading(true);
-    const nextStatus = currentPost.status === 'locked' ? 'active' : 'locked';
-    const patch = { status: nextStatus, allowComments: nextStatus !== 'locked' };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setActionLoading(false);
+    try {
+      const result = await postsApi.lock(currentPost._id);
+      setCurrentPost((current) => ({ ...current, status: result.status, allowComments: result.status !== 'locked' }));
+      if (onPostUpdated) onPostUpdated();
+    } catch (error) { showActionError(error); }
+    finally { setActionLoading(false); }
   };
 
-  const handleDeletePost = () => {
-    if (!window.confirm('Hide this discussion in your local preview?')) return;
+  const handleDeletePost = async () => {
+    if (!window.confirm('Delete this discussion? It will be hidden but retained for moderation records.')) return;
     if (actionLoading) return;
     setActionLoading(true);
-    const patch = { status: 'deleted', isDeleted: true };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    setActionLoading(false);
+    try {
+      await postsApi.delete(currentPost._id);
+      setCurrentPost((current) => ({ ...current, status: 'deleted', isDeleted: true }));
+      if (onPostUpdated) onPostUpdated();
+    } catch (error) { showActionError(error); }
+    finally { setActionLoading(false); }
   };
 
-  const handleVotePoll = (optionIdx) => {
+  const handleVotePoll = async (optionIdx) => {
     if (!currentPost.poll || voting) return;
+    if (!user) return window.alert('Please sign in to vote in this poll.');
     setVoting(true);
-    const options = currentPost.poll.options.map((option, index) => ({
-      ...option,
-      votesCount: Math.max(0, Number(option.votesCount || 0) - (currentPost.poll.userVotedOption === index ? 1 : 0) + (optionIdx === index ? 1 : 0)),
-    }));
-    const nextPoll = { ...currentPost.poll, options, userVotedOption: optionIdx };
-    const patch = { poll: nextPoll };
-    setCurrentPost((current) => ({ ...current, ...patch }));
-    persistPostPreview(currentPost._id, patch);
-    if (onVotePollSuccess) onVotePollSuccess(nextPoll);
-    setVoting(false);
+    try {
+      const result = await pollsApi.vote(currentPost.poll._id, optionIdx);
+      const nextPoll = result.data;
+      setCurrentPost((current) => ({ ...current, poll: nextPoll }));
+      if (onVotePollSuccess) onVotePollSuccess(nextPoll);
+    } catch (error) { showActionError(error); }
+    finally { setVoting(false); }
   };
 
   const handleShare = async () => {
