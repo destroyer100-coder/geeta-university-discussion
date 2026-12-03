@@ -61,17 +61,9 @@ const initials = (name = '') =>
 
 const SECTIONS = [
   { key: 'account', label: 'Account Settings', icon: 'userCheck' },
-  { key: 'privacy', label: 'Privacy & Visibility', icon: 'shieldCheck' },
-  { key: 'notifications', label: 'Notifications', icon: 'bell' },
   { key: 'appearance', label: 'Appearance', icon: 'image' },
-  { key: 'security', label: 'Security', icon: 'lock' },
-  { key: 'connections', label: 'Connected Accounts', icon: 'link' },
-  { key: 'data', label: 'Data & Privacy', icon: 'fileText' },
   { key: 'communities', label: 'Manage Communities', icon: 'users' },
   { key: 'moderation', label: 'Moderation & Rules', icon: 'shieldCheck' },
-  { key: 'language', label: 'Language & Region', icon: 'globe' },
-  { key: 'accessibility', label: 'Accessibility', icon: 'eye' },
-  { key: 'help', label: 'About & Help', icon: 'helpCircle' },
 ];
 
 const InfoItem = ({ label, value }) => (
@@ -359,14 +351,7 @@ export const SettingsPage = () => {
                       <InfoItem label="Batch" value={user?.batch} />
                     </section>
                   </div>
-                  <section className="settings-account-actions">
-                    <h3>Account Actions</h3>
-                    <div className="settings-action-grid">
-                      <button type="button" onClick={() => { setDialogAction('Change Password'); setDialogValue(''); }}><Icon name="lock" size={17} /><span><strong>Change Password</strong><small>Update your account password</small></span><Icon name="chevronRight" size={16} /></button>
-                      <button type="button" onClick={() => { setDialogAction('Update Email'); setDialogValue(user?.email || ''); }}><Icon name="mail" size={17} /><span><strong>Update Email</strong><small>Change your email address</small></span><Icon name="chevronRight" size={16} /></button>
-                      <button type="button" onClick={() => { setDialogAction('Update Phone'); setDialogValue(user?.phone || ''); }}><Icon name="phone" size={17} /><span><strong>Update Phone</strong><small>Change your phone number</small></span><Icon name="chevronRight" size={16} /></button>
-                    </div>
-                  </section>
+
                   <section className="settings-danger-zone">
                     <div><strong>Danger Zone</strong><p>Irreversible actions. Proceed with care.</p></div>
                     <button type="button" className="btn btn-outline settings-danger-button" onClick={handleDeleteAccount}>Delete Account</button>
