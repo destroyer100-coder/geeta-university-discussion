@@ -2655,3 +2655,19 @@ textarea::placeholder { color: #9ca3af; opacity: 1; }
   .page-events .event-create-modal .modal-body { padding:14px; }
   .page-events .event-create-modal .modal-footer { padding:12px 14px; }
 }
+
+
+/* Prominent event creation action */
+.page-events .events-create-bar {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+  margin:0 0 18px; padding:14px 18px; border:1px solid var(--border-color);
+  border-radius:14px; background:var(--bg-card); box-shadow:0 3px 12px rgba(20,40,30,.06);
+}
+.page-events .events-create-bar > div { display:grid; gap:3px; }
+.page-events .events-create-bar strong { color:var(--text-main); font-size:.98rem; }
+.page-events .events-create-bar span { color:var(--text-muted); font-size:.86rem; }
+.page-events .events-create-button { display:inline-flex!important; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 18px; white-space:nowrap; visibility:visible!important; opacity:1!important; }
+@media(max-width:600px) {
+ .page-events .events-create-bar { align-items:stretch; flex-direction:column; }
+ .page-events .events-create-button { width:100%; }
+}
