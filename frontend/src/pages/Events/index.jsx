@@ -259,8 +259,22 @@ export const EventsPage = () => {
       } else {
         const response = await eventsApi.create(eventPayload);
         if (!response?.success || !response.data) throw new Error(response?.message || 'The event could not be created.');
-        if (response.data.status === 'pending') setCreateSuccess('Your event was submitted and is waiting for admin approval.');
-        else setEvents((items) => [...items, response.data].sort((a, b) => new Date(a.date) - new Date(b.date)));
+        setEvents((items) => {
+          const withoutDuplicate = items.filter((item) => String(item._id) !== String(response.data._id));
+          return [...withoutDuplicate, response.data].sort((a, b) => new Date(a.date) - new Date(b.date));
+        });
+        // Keep the new item visible immediately. Pending campus-wide events
+        // are visible to their creator in My Events until an admin approves.
+        setSearchQuery('');
+        setSelectedCategory('All');
+        setSelectedCommunity('All');
+        setSelectedDate('');
+        setSortOrder('soonest');
+        setActiveScope(response.data.status === 'pending' ? 'mine' : 'all');
+        setCalendarMonth(new Date(response.data.date));
+        setCreateSuccess(response.data.status === 'pending'
+          ? 'Event submitted. It is visible in My Events while waiting for admin approval.'
+          : 'Event published successfully. It is now visible in the Events list and calendar.');
       }
 
       setShowCreate(false);
@@ -402,7 +416,9 @@ export const EventsPage = () => {
                 <div className="event-main-copy">
                   <div className="event-title-row">
                     <span className="badge badge-primary">{item.category || 'Event'}</span>
-                    {item.community?.name ? <span className="event-community-name">{item.community.name}</span> : null}
+                    {item.status === 'pending' ? <span className="badge badge-warning">Pending approval</span> : null}
+                    {item.status === 'rejected' ? <span className="badge badge-danger">Rejected</span> : null}
+                    {item.community?.name ? <span className="event-community-name">{item.community.name}</span> : <span className="event-community-name">University-wide</span>}
                   </div>
                   <h2>{item.title}</h2>
                   {item.description ? <p>{item.description}</p> : null}
@@ -413,7 +429,7 @@ export const EventsPage = () => {
                   </div>
                 </div>
                 <div className="event-register">
-                  {past ? <span className="event-past-label">Event ended</span> : (
+                  {item.status === 'pending' ? <span className="event-past-label">Awaiting approval</span> : past ? <span className="event-past-label">Event ended</span> : (
                     <button type="button" className={attending ? 'btn btn-secondary' : 'btn btn-primary'} disabled={rsvpLoadingId === item._id} onClick={() => handleRSVP(item)}>
                       {rsvpLoadingId === item._id ? 'Updating...' : attending ? '✓ Registered' : 'Register'} <Icon name="arrowRight" size={15} />
                     </button>
