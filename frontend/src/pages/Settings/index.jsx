@@ -107,6 +107,7 @@ export const SettingsPage = () => {
     bio: user?.bio || '',
   });
   const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarFile, setAvatarFile] = useState(null);
   const avatarInputRef = useRef(null);
   const [preferences, setPreferences] = useState(readPreferences);
   const [savedPreferences, setSavedPreferences] = useState(readPreferences);
@@ -178,6 +179,7 @@ export const SettingsPage = () => {
       setNotice('Choose an image smaller than 5 MB.');
       return;
     }
+    setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
 
@@ -209,11 +211,23 @@ export const SettingsPage = () => {
     }
 
     try {
+      let updatedUser = null;
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append('avatar', avatarFile);
+        const avatarResponse = await usersApi.uploadAvatar(formData);
+        if (!avatarResponse?.success || !avatarResponse?.data?.avatar) {
+          throw new Error(avatarResponse?.message || 'Your profile photo could not be uploaded.');
+        }
+        updatedUser = { ...(user || {}), avatar: avatarResponse.data.avatar };
+        if (updateUser) updateUser({ avatar: avatarResponse.data.avatar });
+      }
       const response = await usersApi.updateProfile(profilePayload);
       if (!response?.success || !response?.data) {
         throw new Error(response?.message || 'Your profile could not be updated.');
       }
-      if (updateUser) updateUser(response.data);
+      updatedUser = { ...response.data, ...(updatedUser?.avatar ? { avatar: updatedUser.avatar } : {}) };
+      if (updateUser) updateUser(updatedUser);
       setProfileForm((current) => ({
         ...current,
         name: response.data.name || current.name,
@@ -222,11 +236,9 @@ export const SettingsPage = () => {
         year: response.data.year || '',
       }));
       setEditingAccount(false);
-      const photoWasPreviewOnly = Boolean(avatarPreview);
       setAvatarPreview('');
-      setNotice(photoWasPreviewOnly
-        ? 'Your profile fields were saved. Profile photo upload is not supported by the current backend API, so the photo was not changed.'
-        : 'Your profile changes have been saved to your account.');
+      setAvatarFile(null);
+      setNotice('Your profile changes have been saved to your account.');
     } catch (error) {
       setNotice(error.message || 'Your profile could not be updated. Please try again.');
     }
@@ -366,7 +378,7 @@ export const SettingsPage = () => {
                   <form onSubmit={saveProfilePreview} className="settings-profile-edit">
                     <div className="settings-photo-edit">
                       {currentAvatar ? <img src={currentAvatar} alt="Profile preview" /> : <span>{initials(currentName)}</span>}
-                      <div><strong>Profile Photo</strong><small>JPG, PNG or WebP. Max size 5 MB.</small><div className="settings-photo-actions"><input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarChange} hidden /><button type="button" className="btn btn-primary btn-sm" onClick={() => avatarInputRef.current?.click()}><Icon name="upload" size={15} /> Upload New</button><button type="button" className="btn btn-outline btn-sm" onClick={() => setAvatarPreview('')}>Remove</button></div></div>
+                      <div><strong>Profile Photo</strong><small>JPG, PNG or WebP. Max size 5 MB.</small><div className="settings-photo-actions"><input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarChange} hidden /><button type="button" className="btn btn-primary btn-sm" onClick={() => avatarInputRef.current?.click()}><Icon name="upload" size={15} /> Upload New</button></div></div>
                     </div>
                     <h3 className="settings-form-section-title">Basic Information</h3>
                     <div className="settings-form-grid">
