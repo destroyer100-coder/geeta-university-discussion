@@ -84,7 +84,12 @@ export const getEvents = async (req, res, next) => {
       filter.date = { $gte: new Date() };
     }
 
-    filter.status = { $in: ['published', null] };
+    // Publicly show published events; each creator can also see their own
+    // pending university-wide submission in My Events until admin review.
+    filter.$or = [
+      { status: { $in: ['published', null] } },
+      ...(req.user?._id ? [{ status: 'pending', organizer: req.user._id }] : []),
+    ];
 
     const events = await Event.find(filter)
       .populate('community', 'name slug avatar owner permissions.visibility')
