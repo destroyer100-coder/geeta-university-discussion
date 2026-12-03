@@ -56,8 +56,6 @@ export const SavedPage = () => {
     post: posts.filter((post) => post.type !== 'resource').length,
     question: posts.filter((post) => post.type === 'question').length,
     resource: posts.filter((post) => post.type === 'resource').length,
-    events: 0,
-    communities: 0,
   }), [posts]);
 
   const visiblePosts = useMemo(() => {
@@ -97,8 +95,6 @@ export const SavedPage = () => {
                 { key: 'all', label: 'All Saved' },
                 { key: 'post', label: 'Posts' },
                 { key: 'resource', label: 'Resources' },
-                { key: 'events', label: 'Events' },
-                { key: 'communities', label: 'Communities' },
               ].map((tab) => (
                 <button type="button" key={tab.key} className={activeType === tab.key ? 'btn btn-primary' : 'btn btn-secondary'} aria-selected={activeType === tab.key} onClick={() => setActiveType(tab.key)}>
                   {tab.label} <span>{counts[tab.key]}</span>
@@ -130,8 +126,6 @@ export const SavedPage = () => {
               <div className="saved-overview-total"><strong>{counts.all}</strong><span>Saved posts</span></div>
               <div className="saved-type-row"><span><Icon name="messageSquare" size={15} /> Posts</span><strong>{counts.post}</strong></div>
               <div className="saved-type-row"><span><Icon name="fileText" size={15} /> Resources</span><strong>{counts.resource}</strong></div>
-              <div className="saved-type-row"><span><Icon name="calendar" size={15} /> Events</span><strong>{counts.events}</strong></div>
-              <div className="saved-type-row"><span><Icon name="users" size={15} /> Communities</span><strong>{counts.communities}</strong></div>
               <p className="saved-side-note">These totals are calculated from the saved posts returned for your account.</p>
             </section>
 
