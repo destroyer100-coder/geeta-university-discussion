@@ -52,8 +52,19 @@ export const EventsPage = () => {
   });
 
   const creatableCommunities = useMemo(
-    () => communities.filter((community) => user?.role === 'admin' || ['owner', 'moderator'].includes(String(community.currentUserRole || '').toLowerCase())),
-    [communities]
+    () => communities.filter((community) => {
+      if (user?.role === 'admin') return true;
+      const ownerId = community.owner?._id || community.owner;
+      const isOwner = Boolean(user?._id && String(ownerId || '') === String(user._id));
+      const role = String(
+        community.currentUserRole ||
+        community.currentUserMembership?.role ||
+        community.currentUserMembership?.communityRole ||
+        ''
+      ).toLowerCase();
+      return isOwner || Boolean(community.canModerate) || ['owner', 'moderator'].includes(role);
+    }),
+    [communities, user?._id, user?.role]
   );
   const categories = useMemo(
     () => ['All', ...new Set(events.map((event) => event.category).filter(Boolean))],
