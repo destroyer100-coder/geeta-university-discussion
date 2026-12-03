@@ -26,6 +26,8 @@ export const EventsPage = () => {
   const location = useLocation();
   const [events, setEvents] = useState([]);
   const [communities, setCommunities] = useState([]);
+  const [pendingEvents, setPendingEvents] = useState([]);
+  const [reviewingEventId, setReviewingEventId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeScope, setActiveScope] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -90,6 +92,9 @@ export const EventsPage = () => {
         return { ...item, attendees: attendees.some((person) => (person?._id || person).toString() === currentId.toString()) ? attendees : [...attendees, currentId] };
       }));
       setCommunities(communityResponse.success && Array.isArray(communityResponse.data) ? communityResponse.data : []);
+      if (user?.role === 'admin') {
+        try { const pendingResponse = await eventsApi.getPending(); setPendingEvents(pendingResponse?.success && Array.isArray(pendingResponse.data) ? pendingResponse.data : []); } catch { setPendingEvents([]); }
+      }
     } catch (error) {
       console.error('Failed to load events:', error);
       const localEvents = user?.isGuestPreview ? readLocalEvents().filter((event) => event.isLocalPreview) : [];
@@ -207,6 +212,17 @@ export const EventsPage = () => {
     }
   };
 
+  const handleReviewEvent = async (eventId, status) => {
+    setReviewingEventId(eventId);
+    try {
+      const response = await eventsApi.review(eventId, status);
+      if (!response?.success) throw new Error(response?.message || 'Event review failed.');
+      setPendingEvents((items) => items.filter((item) => String(item._id) !== String(eventId)));
+      if (status === 'published' && response.data) setEvents((items) => [response.data, ...items]);
+    } catch (error) { setCreateError(error.message || 'Event review failed.'); }
+    finally { setReviewingEventId(null); }
+  };
+
   const handleCreateEvent = async (event) => {
     event.preventDefault();
     if (!createForm.title.trim() || !createForm.date) {
@@ -222,6 +238,7 @@ export const EventsPage = () => {
     try {
       const eventPayload = {
         ...createForm,
+        community: createForm.community || undefined,
         date: new Date(createForm.date + 'T12:00:00').toISOString(),
       };
 
@@ -241,10 +258,11 @@ export const EventsPage = () => {
       } else {
         const response = await eventsApi.create(eventPayload);
         if (!response?.success || !response.data) throw new Error(response?.message || 'The event could not be created.');
-        setEvents((items) => [...items, response.data].sort((a, b) => new Date(a.date) - new Date(b.date)));
+        if (response.data.status === 'pending') setCreateError('Submitted successfully. Your event will appear after admin approval.');
+        else setEvents((items) => [...items, response.data].sort((a, b) => new Date(a.date) - new Date(b.date)));
       }
 
-      setShowCreate(false);
+      if (!createError) setShowCreate(false);
       setCurrentPage(1);
       setCreateForm({ community: '', title: '', date: '', time: '', venue: '', category: '', description: '' });
     } catch (error) {
@@ -291,7 +309,7 @@ export const EventsPage = () => {
         icon="calendar"
         title="Events"
         description="Discover and participate in campus events, workshops, talks and more."
-        action={creatableCommunities.length > 0 ? (
+        action={user?._id ? (
           <button type="button" className="btn btn-primary" onClick={() => { setCreateError(''); setShowCreate(true); }}>
             <Icon name="plus" size={17} /> Create an Event
           </button>
@@ -329,6 +347,16 @@ export const EventsPage = () => {
           </select>
         </div>
       </div>
+
+      {user?.role === 'admin' && pendingEvents.length > 0 ? (
+        <section className="card event-pending-review">
+          <h2>Event submissions awaiting approval ({pendingEvents.length})</h2>
+          {pendingEvents.map((item) => <article className="event-card" key={item._id}>
+            <div className="event-main-copy"><h3>{item.title}</h3><p>{item.description}</p><div className="event-meta"><span>{item.organizer?.name || 'Student'}</span><span>{item.community?.name || 'University-wide'}</span><span>{new Date(item.date).toLocaleDateString()}</span></div></div>
+            <div className="event-register"><button type="button" className="btn btn-primary" disabled={reviewingEventId === item._id} onClick={() => handleReviewEvent(item._id, 'published')}>Approve</button><button type="button" className="btn btn-secondary" disabled={reviewingEventId === item._id} onClick={() => handleReviewEvent(item._id, 'rejected')}>Reject</button></div>
+          </article>)}
+        </section>
+      ) : null}
 
       {selectedDate ? (
         <div className="event-date-filter-note">
@@ -460,16 +488,16 @@ export const EventsPage = () => {
         <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !creating) setShowCreate(false); }}>
           <div className="modal-content event-create-modal" role="dialog" aria-modal="true" aria-labelledby="create-event-title">
             <header className="modal-header">
-              <div><h2 id="create-event-title">Create an Event</h2><p>Events can be created by a community head or moderator.</p></div>
+              <div><h2 id="create-event-title">Create an Event</h2><p>Submit a campus-wide event for admin approval, or publish directly in a community you manage.</p></div>
               <button type="button" className="btn-icon" onClick={() => setShowCreate(false)} disabled={creating} aria-label="Close"><Icon name="x" size={20} /></button>
             </header>
             <form onSubmit={handleCreateEvent}>
               <div className="modal-body">
                 {createError ? <div className="notification-error" role="alert">{createError}</div> : null}
-                <label className="form-group"><span className="form-label">Community</span>
-                  <select className="form-control" required value={createForm.community} onChange={(event) => setCreateForm((form) => ({ ...form, community: event.target.value }))}>
-                    <option value="">Select a community</option>
-                    {creatableCommunities.map((community) => <option key={community._id} value={community._id}>{community.name}</option>)}
+                <label className="form-group"><span className="form-label">Event type / Community</span>
+                  <select className="form-control" value={createForm.community} onChange={(event) => setCreateForm((form) => ({ ...form, community: event.target.value }))}>
+                    <option value="">University-wide event (admin approval required)</option>
+                    {creatableCommunities.map((community) => <option key={community._id} value={community._id}>{community.name} (publish directly)</option>)}
                   </select>
                 </label>
                 <label className="form-group"><span className="form-label">Event title</span><input className="form-control" required maxLength={160} value={createForm.title} onChange={(event) => setCreateForm((form) => ({ ...form, title: event.target.value }))} /></label>
