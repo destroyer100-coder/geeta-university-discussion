@@ -29,7 +29,7 @@ const isActiveMember = async (userId, communityId) =>
 // A private community's events are visible only to active members, its head,
 // active moderators/owners, or platform admins. Public events remain public.
 const canAccessCommunityEvents = async (user, community) => {
-  if (!community) return false;
+  if (!community) return true;
   if (community.permissions?.visibility !== VISIBILITY.MEMBERS_ONLY) return true;
   if (!user) return false;
   if (user.role === 'admin') return true;
@@ -84,6 +84,8 @@ export const getEvents = async (req, res, next) => {
       filter.date = { $gte: new Date() };
     }
 
+    filter.status = { $in: ['published', null] };
+
     const events = await Event.find(filter)
       .populate('community', 'name slug avatar owner permissions.visibility')
       .populate('organizer', 'name avatar')
@@ -106,8 +108,8 @@ export const createEvent = async (req, res, next) => {
   try {
     const { community: communityId, title, date, time, venue, description, category } = req.body || {};
 
-    if (!isValidObjectId(communityId)) {
-      return validationError(res, 'A valid community is required to create an event.');
+    if (communityId && !isValidObjectId(communityId)) {
+      return validationError(res, 'Select a valid community or choose a university-wide event.');
     }
     if (typeof title !== 'string' || title.trim().length < 3 || title.trim().length > MAX_TITLE_LENGTH) {
       return validationError(res, `Event title must be between 3 and ${MAX_TITLE_LENGTH} characters.`);
@@ -125,13 +127,14 @@ export const createEvent = async (req, res, next) => {
       return validationError(res, `Event category must not exceed ${MAX_CATEGORY_LENGTH} characters.`);
     }
 
-    const community = await Community.findById(communityId)
-      .select('name owner permissions.visibility');
-    if (!community) {
+    const community = communityId ? await Community.findById(communityId)
+      .select('name owner permissions.visibility') : null;
+    if (communityId && !community) {
       return res.status(404).json({ success: false, message: 'Community not found.' });
     }
 
-    if (!(await canCreateCommunityEvent(req.user, community))) {
+    const isCommunityManager = Boolean(community && await canCreateCommunityEvent(req.user, community));
+    if (community && !isCommunityManager) {
       return res.status(403).json({
         success: false,
         message: 'Only the community head or an active moderator of this community can create events.',
@@ -146,8 +149,10 @@ export const createEvent = async (req, res, next) => {
       return validationError(res, 'Event date must be a valid future date.');
     }
 
+    const isPrivilegedPublisher = req.user.role === 'admin' || isCommunityManager;
     const event = await Event.create({
-      community: community._id,
+      community: community?._id || null,
+      status: isPrivilegedPublisher ? 'published' : 'pending',
       organizer: req.user._id,
       title: title.trim(),
       date: eventDate,
@@ -164,12 +169,48 @@ export const createEvent = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: 'Event created successfully.',
+      message: isPrivilegedPublisher ? 'Event published successfully.' : 'Event submitted for admin approval. It will appear publicly after approval.',
       data: populated,
     });
   } catch (error) {
     next(error);
   }
+};
+
+
+export const getPendingEvents = async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only platform admins can review event submissions.' });
+    }
+    const events = await Event.find({ status: 'pending' })
+      .populate('community', 'name slug')
+      .populate('organizer', 'name email avatar')
+      .sort({ createdAt: 1 })
+      .limit(MAX_EVENTS_PER_REQUEST)
+      .lean();
+    res.json({ success: true, count: events.length, data: events });
+  } catch (error) { next(error); }
+};
+
+export const reviewEvent = async (req, res, next) => {
+  try {
+    if (req.user?.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Only platform admins can review event submissions.' });
+    }
+    const { id } = req.params;
+    const { status, reviewNote = '' } = req.body || {};
+    if (!isValidObjectId(id)) return res.status(404).json({ success: false, message: 'Event not found.' });
+    if (!['published', 'rejected'].includes(status)) return validationError(res, 'Choose approve or reject.');
+    if (typeof reviewNote !== 'string' || reviewNote.length > 500) return validationError(res, 'Review note must be 500 characters or fewer.');
+    const event = await Event.findOneAndUpdate(
+      { _id: id, status: 'pending' },
+      { $set: { status, reviewNote: reviewNote.trim() } },
+      { new: true, runValidators: true }
+    ).populate('community', 'name slug avatar').populate('organizer', 'name avatar');
+    if (!event) return res.status(404).json({ success: false, message: 'Pending event not found.' });
+    res.json({ success: true, message: status === 'published' ? 'Event approved and published.' : 'Event rejected.', data: event });
+  } catch (error) { next(error); }
 };
 
 export const rsvpEvent = async (req, res, next) => {
