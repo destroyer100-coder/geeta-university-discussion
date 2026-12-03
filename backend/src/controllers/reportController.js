@@ -172,7 +172,15 @@ export const getReports = async (req, res, next) => {
 export const updateReportStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status } = req.body || {};
+
+    if (typeof id !== 'string' || !mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Report ID must be a valid identifier.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid report ID.' },
+      });
+    }
 
     if (!['pending', 'reviewed', 'resolved', 'dismissed'].includes(status)) {
       return res.status(400).json({
