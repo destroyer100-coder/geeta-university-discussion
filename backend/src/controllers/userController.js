@@ -308,9 +308,12 @@ export const uploadAvatar = async (req, res, next) => {
       ? previousAvatar.split('/').pop()
       : '';
     if (previousId && previousId !== storageKey && isValidUploadId(previousId)) {
-      await deleteUpload(previousId).catch((error) => {
-        console.error('[Avatar] Previous avatar cleanup failed:', error.message);
-      });
+      const previousInfo = await getUploadInfo(previousId).catch(() => null);
+      if (previousInfo && String(previousInfo.filename || '').startsWith('avatar-')) {
+        await deleteUpload(previousId).catch((error) => {
+          console.error('[Avatar] Previous avatar cleanup failed:', error.message);
+        });
+      }
     }
 
     return res.json({
