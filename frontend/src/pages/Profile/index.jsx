@@ -271,6 +271,7 @@ export const ProfilePage = () => {
 
   return (
     <div className="page-shell page-profile">
+      {errorNotice ? <div className="settings-notice" role="status">{errorNotice}</div> : null}
       {/* Profile Header Card */}
       <div className="card" style={{ padding: '0', overflow: 'hidden', marginBottom: '20px' }}>
         {/* Cover Banner */}
@@ -795,6 +796,11 @@ export const ProfilePage = () => {
                   onChange={(event) => {
                     const file = event.target.files?.[0];
                     if (!file) return;
+                    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+                      setErrorNotice('Choose a JPG, PNG, GIF or WebP image.');
+                      event.target.value = '';
+                      return;
+                    }
                     if (file.size > 5 * 1024 * 1024) {
                       setErrorNotice('Choose an image smaller than 5 MB.');
                       event.target.value = '';
