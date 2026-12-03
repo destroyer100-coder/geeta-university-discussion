@@ -4,23 +4,9 @@ import { Icon } from '../common/Icons';
 import { useAuth } from '../../context/AuthContext';
 import { postsApi, pollsApi } from '../../services/api';
 
-const readPostPreviews = () => {
-  try { return JSON.parse(localStorage.getItem('guf-post-action-preview') || '{}'); } catch { return {}; }
-};
-const persistPostPreview = (postId, patch) => {
-  const store = readPostPreviews();
-  store[String(postId)] = { ...(store[String(postId)] || {}), ...patch };
-  try { localStorage.setItem('guf-post-action-preview', JSON.stringify(store)); } catch { /* Current component state remains usable. */ }
-  window.dispatchEvent(new Event('post-action-preview:changed'));
-};
-const applyPostPreview = (post) => ({
-  ...post,
-  ...(readPostPreviews()[String(post?._id)] || {}),
-});
-
 export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermissions = null }) => {
   const { user } = useAuth();
-  const [currentPost, setCurrentPost] = useState(() => applyPostPreview(post));
+  const [currentPost, setCurrentPost] = useState(post);
   const [voting, setVoting] = useState(false);
   const [isLiking, setIsLiking] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -28,7 +14,7 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    setCurrentPost(applyPostPreview(post));
+    setCurrentPost(post);
   }, [post]);
 
   const showActionError = (error) => window.alert(error?.message || 'This action could not be completed. Please try again.');
