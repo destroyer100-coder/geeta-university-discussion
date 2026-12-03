@@ -8,6 +8,8 @@ import { CommunityDetails } from '../pages/Communities/CommunityDetails';
 import { CreateCommunity } from '../pages/Communities/CreateCommunity';
 import { DiscussionDetails } from '../pages/Discussion/DiscussionDetails';
 import { CreatePostPage } from '../pages/CreatePost';
+import { EventsPage } from '../pages/Events';
+import { PeoplePage } from '../pages/People';
 import { ProfilePage } from '../pages/Profile';
 import { SavedPage } from '../pages/Saved';
 import { MyDiscussionsPage } from '../pages/MyDiscussions';
@@ -54,9 +56,8 @@ export const AppRoutes = () => {
         <Route path="discussions/:id" element={<DiscussionDetails />} />
         <Route path="post/:id" element={<DiscussionDetails />} />
         <Route path="create" element={<CreatePostPage />} />
-        <Route path="events" element={<Navigate to="/" replace />} />
-        <Route path="events/:id" element={<Navigate to="/" replace />} />
-        <Route path="people" element={<Navigate to="/" replace />} />
+        <Route path="events" element={<EventsPage />} />
+        <Route path="people" element={<PeoplePage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="profile/:id" element={<ProfilePage />} />
         <Route path="saved" element={<SavedPage />} />
