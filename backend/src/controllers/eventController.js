@@ -45,6 +45,7 @@ const canAccessCommunityEvents = async (user, community) => {
 // community does not grant event creation rights here.
 const canCreateCommunityEvent = async (user, community) => {
   if (!user || !community) return false;
+  if (user.role === 'admin') return true;
   if (idString(community.owner) === idString(user)) return true;
 
   const membership = await CommunityMember.findOne({
