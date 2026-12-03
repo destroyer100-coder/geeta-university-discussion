@@ -28,7 +28,7 @@ app.use(cors({
         parsedOrigin.origin === origin &&
         (
           parsedOrigin.hostname === 'geeta-university-discussion.vercel.app' ||
-          /^geeta-university-discussion-[a-z0-9]+-vanshjawla001-5775\\.vercel\\.app$/i.test(parsedOrigin.hostname)
+          /^geeta-university-discussion-[a-z0-9]+-vanshjawla001-5775\.vercel\.app$/i.test(parsedOrigin.hostname)
         );
     } catch {
       isTrustedVercelOrigin = false;
