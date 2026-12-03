@@ -29,7 +29,7 @@ const writeProfilePreview = (id, patch) => {
 export const ProfilePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user: currentUser, logout } = useAuth();
+  const { user: currentUser, updateUser } = useAuth();
 
   const [profileData, setProfileData] = useState(null);
   const [userPosts, setUserPosts] = useState([]);
@@ -47,6 +47,7 @@ export const ProfilePage = () => {
   const [editDepartment, setEditDepartment] = useState('');
   const [editYear, setEditYear] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
+  const [editAvatarFile, setEditAvatarFile] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Target User ID: if no id or 'me', use currentUser
@@ -176,26 +177,56 @@ export const ProfilePage = () => {
     setErrorNotice(patch.isMuted ? 'Muted in this browser preview only.' : 'Unmuted in this browser preview only.');
   };
 
-  // Profile edits update this screen and browser-local preview storage only.
-  const handleSaveProfile = (event) => {
+  const handleSaveProfile = async (event) => {
     event.preventDefault();
-    if (!profileData) return;
+    if (!profileData || !isOwnProfile) return;
     setSavingProfile(true);
-    const patch = {
-      name: editName.trim(),
-      bio: editBio,
-      department: editDepartment,
-      year: editYear,
-      avatar: editAvatar,
-    };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    if (isOwnProfile) {
-      try { localStorage.setItem('guf-profile-preview', JSON.stringify(patch)); } catch { /* Session state remains updated. */ }
+    setErrorNotice(null);
+    try {
+      const patch = {
+        name: editName.trim(),
+        bio: editBio,
+        department: editDepartment,
+        year: editYear,
+      };
+
+      if (currentUser?.isGuestPreview) {
+        const previewPatch = { ...patch, ...(editAvatar ? { avatar: editAvatar } : {}) };
+        setProfileData((prev) => ({ ...prev, ...previewPatch }));
+        writeProfilePreview(profileData._id, previewPatch);
+        try { localStorage.setItem('guf-profile-preview', JSON.stringify(previewPatch)); } catch {}
+        setShowEditModal(false);
+        setErrorNotice('Guest preview changes are saved only in this browser.');
+        return;
+      }
+
+      let avatarUrl = profileData.avatar || '';
+      if (editAvatarFile) {
+        const formData = new FormData();
+        formData.append('avatar', editAvatarFile);
+        const avatarResponse = await usersApi.uploadAvatar(formData);
+        if (!avatarResponse?.success || !avatarResponse?.data?.avatar) {
+          throw new Error(avatarResponse?.message || 'Profile photo upload failed.');
+        }
+        avatarUrl = avatarResponse.data.avatar;
+      }
+
+      const response = await usersApi.updateProfile(patch);
+      if (!response?.success || !response?.data) {
+        throw new Error(response?.message || 'Profile update failed.');
+      }
+      const updated = { ...response.data, avatar: avatarUrl };
+      setProfileData((prev) => ({ ...prev, ...updated }));
+      if (updateUser) updateUser(updated);
+      setEditAvatar(avatarUrl);
+      setEditAvatarFile(null);
+      setShowEditModal(false);
+      setErrorNotice('Profile updated successfully.');
+    } catch (error) {
+      setErrorNotice(error.message || 'Profile could not be updated.');
+    } finally {
+      setSavingProfile(false);
     }
-    setShowEditModal(false);
-    setErrorNotice('Profile changes are saved in this browser preview only.');
-    setSavingProfile(false);
   };
 
   // Copy Profile Link
@@ -223,7 +254,7 @@ export const ProfilePage = () => {
     return <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>Loading member profile...</div>;
   }
 
-  if (errorNotice || !profileData) {
+  if (!profileData) {
     return (
       <div className="card" style={{ padding: '40px', textAlign: 'center', margin: '40px auto', maxWidth: '600px' }}>
         <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🔒</div>
@@ -756,14 +787,24 @@ export const ProfilePage = () => {
               </div>
 
               <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Avatar Image URL</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Profile Photo</label>
                 <input
-                  type="url"
+                  type="file"
                   className="form-control"
-                  placeholder="https://images.unsplash.com/..."
-                  value={editAvatar}
-                  onChange={(e) => setEditAvatar(e.target.value)}
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 5 * 1024 * 1024) {
+                      setErrorNotice('Choose an image smaller than 5 MB.');
+                      event.target.value = '';
+                      return;
+                    }
+                    setEditAvatarFile(file);
+                    setEditAvatar(URL.createObjectURL(file));
+                  }}
                 />
+                <small>JPG, PNG, GIF or WebP. Maximum 5 MB.</small>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
