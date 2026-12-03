@@ -226,18 +226,33 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     setLocalActionNotice('Join request ' + (status === 'active' ? 'approved' : 'rejected') + ' in this browser preview only.');
   };
 
-  const handleToggleEventRsvp = (eventItem) => {
-    const id = String(eventItem._id);
-    const rsvps = readLocalList('guf-event-rsvp-preview');
-    const next = rsvps.includes(id) ? rsvps.filter((value) => value !== id) : [...rsvps, id];
-    try { localStorage.setItem('guf-event-rsvp-preview', JSON.stringify(next)); } catch { /* current view still updates */ }
-    setCommunityEvents((items) => items.map((item) => {
-      if (String(item._id) !== id) return item;
-      const attendeeIds = (item.attendees || []).map((person) => String(person?._id || person));
-      const currentId = String(user?._id || 'local-preview-user');
-      const withoutCurrent = (item.attendees || []).filter((person) => String(person?._id || person) !== currentId);
-      return { ...item, attendees: next.includes(id) ? (attendeeIds.includes(currentId) ? item.attendees : [...withoutCurrent, currentId]) : withoutCurrent };
-    }));
+  const handleToggleEventRsvp = async (eventItem) => {
+    if (!eventItem?._id) return;
+    if (user?.isGuestPreview) {
+      const id = String(eventItem._id);
+      const rsvps = readLocalList('guf-event-rsvp-preview');
+      const next = rsvps.includes(id) ? rsvps.filter((value) => value !== id) : [...rsvps, id];
+      try { localStorage.setItem('guf-event-rsvp-preview', JSON.stringify(next)); } catch { /* current view still updates */ }
+      setCommunityEvents((items) => items.map((item) => {
+        if (String(item._id) !== id) return item;
+        const currentId = String(user?._id || 'local-preview-user');
+        const withoutCurrent = (item.attendees || []).filter((person) => String(person?._id || person) !== currentId);
+        return { ...item, attendees: next.includes(id) ? [...withoutCurrent, currentId] : withoutCurrent };
+      }));
+      return;
+    }
+    if (!user?._id) {
+      setLocalActionNotice('Sign in to register for this event.');
+      return;
+    }
+    try {
+      const response = await eventsApi.rsvp(eventItem._id);
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Event registration could not be updated.');
+      setCommunityEvents((items) => items.map((item) => String(item._id) === String(eventItem._id) ? response.data : item));
+      setLocalActionNotice(response.message || 'Event registration updated.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Event registration could not be updated.');
+    }
   };
 
   const handleSaveSettings = (event) => {
@@ -452,7 +467,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
             )}
           </div>
           {communityEvents.length ? communityEvents.map((eventItem) => {
-            const attending = readLocalList('guf-event-rsvp-preview').includes(String(eventItem._id));
+            const attending = Boolean(user?._id && (eventItem.attendees || []).some((person) => String(person?._id || person) === String(user._id)));
             return (
               <article className="community-event-row" key={eventItem._id}>
                 <div className="community-event-date"><strong>{new Date(eventItem.date).toLocaleDateString([], { day: '2-digit' })}</strong><span>{new Date(eventItem.date).toLocaleDateString([], { month: 'short' })}</span></div>
