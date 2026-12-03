@@ -43,6 +43,7 @@ export const EventsPage = () => {
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
+  const [createSuccess, setCreateSuccess] = useState('');
   const [createForm, setCreateForm] = useState({
     community: '',
     title: '',
@@ -258,11 +259,11 @@ export const EventsPage = () => {
       } else {
         const response = await eventsApi.create(eventPayload);
         if (!response?.success || !response.data) throw new Error(response?.message || 'The event could not be created.');
-        if (response.data.status === 'pending') setCreateError('Submitted successfully. Your event will appear after admin approval.');
+        if (response.data.status === 'pending') setCreateSuccess('Your event was submitted and is waiting for admin approval.');
         else setEvents((items) => [...items, response.data].sort((a, b) => new Date(a.date) - new Date(b.date)));
       }
 
-      if (!createError) setShowCreate(false);
+      setShowCreate(false);
       setCurrentPage(1);
       setCreateForm({ community: '', title: '', date: '', time: '', venue: '', category: '', description: '' });
     } catch (error) {
@@ -310,7 +311,7 @@ export const EventsPage = () => {
         title="Events"
         description="Discover and participate in campus events, workshops, talks and more."
         action={user?._id ? (
-          <button type="button" className="btn btn-primary" onClick={() => { setCreateError(''); setShowCreate(true); }}>
+          <button type="button" className="btn btn-primary" onClick={() => { setCreateError(''); setCreateSuccess(''); setShowCreate(true); }}>
             <Icon name="plus" size={17} /> Create an Event
           </button>
         ) : null}
@@ -357,6 +358,8 @@ export const EventsPage = () => {
           </article>)}
         </section>
       ) : null}
+
+      {createSuccess ? <div className="settings-notice" role="status">{createSuccess}</div> : null}
 
       {selectedDate ? (
         <div className="event-date-filter-note">
