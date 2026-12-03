@@ -1,6 +1,8 @@
 import express from 'express';
 import {
   getUsers,
+  uploadAvatar,
+  serveAvatar,
   getUserProfile,
   updateProfile,
   getSavedPosts,
@@ -13,10 +15,13 @@ import {
   deleteMyAccount,
 } from '../controllers/userController.js';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
+import { uploadMiddleware } from '../middleware/upload.js';
 
 const router = express.Router();
 
 router.get('/', optionalAuth, getUsers);
+router.get('/avatar/:id', serveAvatar);
+router.post('/avatar', authenticate, uploadMiddleware.single('avatar'), uploadAvatar);
 router.get('/saved', authenticate, getSavedPosts);
 router.get('/me/restrictions', authenticate, getMyRestrictions);
 router.post('/follow', authenticate, toggleFollow);
