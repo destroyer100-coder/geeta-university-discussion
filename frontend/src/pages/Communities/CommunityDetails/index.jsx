@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { communitiesApi, postsApi, eventsApi } from '../../../services/api';
 import { PostCard } from '../../../components/post/PostCard';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,6 +11,7 @@ const readLocalList = (key) => { try { return JSON.parse(localStorage.getItem(ke
 
 export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [community, setCommunity] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -442,7 +443,14 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       {/* TAB: EVENTS */}
       {activeTab === 'events' && (
         <div className="card community-tab-panel">
-          <h3>Community Events</h3>
+          <div className="community-events-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <h3>Community Events</h3>
+            {(user?.role === 'admin' || isOwner || ['owner', 'moderator'].includes(String(community.currentUserRole || '').toLowerCase())) && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/events', { state: { openCreateForCommunity: community._id } })}>
+                <Icon name="plus" size={16} /> Create Event
+              </button>
+            )}
+          </div>
           {communityEvents.length ? communityEvents.map((eventItem) => {
             const attending = readLocalList('guf-event-rsvp-preview').includes(String(eventItem._id));
             return (
