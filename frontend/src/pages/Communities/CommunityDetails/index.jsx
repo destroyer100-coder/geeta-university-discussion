@@ -29,6 +29,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const [activeTab, setActiveTab] = useState('discussions'); // 'discussions' | 'rules' | 'members' | 'settings' | 'requests' | 'audit'
   const [loading, setLoading] = useState(true);
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [postRequestReason, setPostRequestReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
   // Settings form state (Point 8)
@@ -285,8 +286,9 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     }
   };
 
-  const handleSaveSettings = (event) => {
+  const handleSaveSettings = async (event) => {
     event.preventDefault();
+    if (!community?._id || actionLoading) return;
     const permissions = {
       ...(community.permissions || {}),
       visibility: settingsPolicy.visibility,
@@ -298,17 +300,42 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       allowAnonymousPosts: settingsPolicy.allowAnonymousPosts,
     };
     const patch = {
-      name: settingsPolicy.name,
+      name: settingsPolicy.name.trim(),
       description: settingsPolicy.description,
       category: settingsPolicy.category,
       maxPinnedPosts: settingsPolicy.maxPinnedPosts,
       permissions,
     };
-    setCommunity((current) => ({ ...current, ...patch }));
-    const previews = readLocalMap('guf-community-settings-preview');
-    previews[String(community._id)] = patch;
-    try { localStorage.setItem('guf-community-settings-preview', JSON.stringify(previews)); } catch { /* current page remains interactive */ }
-    setLocalActionNotice('Community settings updated in this browser preview only.');
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.updateSettings(community._id, patch);
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Community settings could not be saved.');
+      setCommunity((current) => ({ ...current, ...response.data }));
+      setLocalActionNotice('Community settings saved successfully.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Community settings could not be saved.');
+    } finally { setActionLoading(false); }
+  };
+
+  const handleSubmitPostRequest = async (event) => {
+    event.preventDefault();
+    if (!community?._id || actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.requestToPost(community._id, {
+        title: 'Request to post in ' + community.name,
+        body: postRequestReason.trim() || 'I would like permission to publish discussions in this community.',
+        reason: postRequestReason.trim(),
+      });
+      if (!response?.success) throw new Error(response?.message || 'Your request could not be submitted.');
+      setShowRequestModal(false);
+      setPostRequestReason('');
+      setLocalActionNotice(response.message || 'Your request has been sent to the community moderators.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Your request could not be submitted.');
+    } finally { setActionLoading(false); }
   };
 
   if (loading) {
@@ -894,11 +921,18 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       </div>
 
       {showRequestModal ? (
-        <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setShowRequestModal(false); }}>
+        <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !actionLoading) setShowRequestModal(false); }}>
           <section className="modal-content create-post-request-preview" role="dialog" aria-modal="true" aria-label="Request to post">
             <h3>Request to Post</h3>
-            <p>Your request can be previewed here. No request is sent to the community server during this phase.</p>
-            <button type="button" className="btn btn-primary" onClick={() => { setShowRequestModal(false); setLocalActionNotice('Post request recorded in this browser preview only.'); }}>Confirm Preview</button>
+            <p>Send a request to the community head and moderators for permission to publish discussions.</p>
+            <form onSubmit={handleSubmitPostRequest}>
+              <label htmlFor="post-request-reason">Why would you like to post in this community?</label>
+              <textarea id="post-request-reason" value={postRequestReason} onChange={(event) => setPostRequestReason(event.target.value)} maxLength={1000} rows={4} placeholder="Briefly explain what you would like to contribute..." />
+              <div className="modal-actions">
+                <button type="button" className="btn btn-secondary" disabled={actionLoading} onClick={() => setShowRequestModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={actionLoading}>{actionLoading ? 'Sending...' : 'Send Request'}</button>
+              </div>
+            </form>
           </section>
         </div>
       ) : null}    </div>
