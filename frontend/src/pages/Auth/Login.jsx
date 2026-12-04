@@ -13,8 +13,6 @@ export const LoginPage = () => {
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showReset, setShowReset] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
   const [notice, setNotice] = useState('');
 
   const handleSubmit = async (event) => {
@@ -42,15 +40,6 @@ export const LoginPage = () => {
     navigate('/', { replace: true });
   };
 
-  const handleSocialPreview = (provider) => {
-    setNotice(provider + ' sign-in is shown for the reference UI only and is not connected to an external account.');
-  };
-
-  const handleResetPreview = (event) => {
-    event.preventDefault();
-    setShowReset(false);
-    setNotice('Password reset is not connected during this frontend preview. No email was sent.');
-  };
 
   return (
     <main className="auth-page">
@@ -105,7 +94,7 @@ export const LoginPage = () => {
               </label>
               <div className="auth-login-options">
                 <label><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me</label>
-                <button type="button" onClick={() => { setResetEmail(email); setShowReset(true); }}>Forgot password?</button>
+                <span className="auth-reset-unavailable" title="Password reset is not configured yet">Need a password reset? Contact the university administrator.</span>
               </div>
               <button type="submit" className="btn btn-primary auth-submit" disabled={loading}>
                 {loading ? 'Signing in...' : 'Sign In'} <Icon name="arrowRight" size={17} />
@@ -120,28 +109,12 @@ export const LoginPage = () => {
             </div>
           )}
 
-          <div className="auth-divider"><span>or continue with</span></div>
-          <div className="auth-social-buttons">
-            <button type="button" onClick={() => handleSocialPreview('Google')}><strong className="auth-google-mark">G</strong> Google</button>
-            <button type="button" onClick={() => handleSocialPreview('Microsoft')}><strong className="auth-microsoft-mark"><i /><i /><i /><i /></strong> Microsoft</button>
-          </div>
+
 
           <p className="auth-register-prompt">New to the forum? <Link to="/register">Create an Account <Icon name="arrowRight" size={14} /></Link></p>
         </div>
       </section>
 
-      {showReset ? (
-        <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setShowReset(false); }}>
-          <section className="modal-card auth-reset-dialog" role="dialog" aria-modal="true" aria-label="Reset password">
-            <header><h2>Forgot Password?</h2><button type="button" className="btn-icon" aria-label="Close" onClick={() => setShowReset(false)}><Icon name="x" size={18} /></button></header>
-            <p>Enter your university email to preview the reset form.</p>
-            <form onSubmit={handleResetPreview}>
-              <label className="form-group"><span className="form-label">University Email</span><input className="form-control" type="email" required value={resetEmail} onChange={(event) => setResetEmail(event.target.value)} placeholder="name@university.edu" /></label>
-              <footer><button type="button" className="btn btn-outline" onClick={() => setShowReset(false)}>Cancel</button><button type="submit" className="btn btn-primary">Continue</button></footer>
-            </form>
-          </section>
-        </div>
-      ) : null}
     </main>
   );
 };
