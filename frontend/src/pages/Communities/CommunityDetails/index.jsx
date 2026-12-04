@@ -55,12 +55,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
         ? res.data
         : readLocalList('guf-community-cache').find((item) => String(item._id) === String(id) || String(item.slug || '') === String(id));
       if (comm) {
-        const settingPreview = readLocalMap('guf-community-settings-preview')[String(comm._id)] || {};
         const membershipPreview = readLocalMap('guf-community-membership-preview');
         const hasMembershipPreview = Object.prototype.hasOwnProperty.call(membershipPreview, String(comm._id));
         comm = {
           ...comm,
-          ...settingPreview,
           ...(hasMembershipPreview ? {
             isCurrentUserMember: Boolean(membershipPreview[String(comm._id)]),
             currentUserMembership: { ...(comm.currentUserMembership || {}), status: membershipPreview[String(comm._id)] ? 'active' : 'none' },
@@ -169,12 +167,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       console.error('Failed to load community:', err);
       const cachedCommunity = readLocalList('guf-community-cache').find((item) => String(item._id) === String(id) || String(item.slug || '') === String(id));
       if (cachedCommunity) {
-        const settingPreview = readLocalMap('guf-community-settings-preview')[String(cachedCommunity._id)] || {};
         const membershipPreview = readLocalMap('guf-community-membership-preview');
         const hasMembershipPreview = Object.prototype.hasOwnProperty.call(membershipPreview, String(cachedCommunity._id));
         setCommunity({
           ...cachedCommunity,
-          ...settingPreview,
           ...(hasMembershipPreview ? {
             isCurrentUserMember: Boolean(membershipPreview[String(cachedCommunity._id)]),
             currentUserMembership: { ...(cachedCommunity.currentUserMembership || {}), status: membershipPreview[String(cachedCommunity._id)] ? 'active' : 'none' },
