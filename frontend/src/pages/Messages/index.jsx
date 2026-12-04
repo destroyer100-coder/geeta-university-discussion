@@ -17,12 +17,6 @@ const writeMap = (key, value) => {
 const readList = (key) => {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
 };
-const localPreviewMessage = (message) => ({
-  ...message,
-  _id: message._id || 'local-message-' + Date.now(),
-  createdAt: message.createdAt || new Date().toISOString(),
-  isLocalPreview: true,
-});
 
 export const MessagesPage = () => {
   const { user } = useAuth();
@@ -41,11 +35,9 @@ export const MessagesPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [errorNotice, setErrorNotice] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [detailTab, setDetailTab] = useState('info');
   const [mutedGroupIds, setMutedGroupIds] = useState(() => readList('guf-muted-group-preview'));
-  const fileInputRef = useRef(null);
   const threadEndRef = useRef(null);
 
   const loadConversations = async () => {
@@ -174,7 +166,6 @@ export const MessagesPage = () => {
     setSelectedGroup(null);
     setSelectedUser(person);
     setMessageText('');
-    setSelectedFile(null);
     setShowEmojiPicker(false);
   };
 
@@ -185,13 +176,6 @@ export const MessagesPage = () => {
     setMessageText('');
     setSelectedFile(null);
     setShowEmojiPicker(false);
-  };
-
-  const saveLocalThread = (threadId, nextMessages, isGroup) => {
-    const key = isGroup ? 'guf-group-message-preview' : 'guf-direct-message-preview';
-    const store = readMap(key);
-    store[String(threadId)] = nextMessages.filter((item) => item.isLocalPreview);
-    writeMap(key, store);
   };
 
   const handleSendMessage = async (event) => {
@@ -345,7 +329,6 @@ export const MessagesPage = () => {
               </div>
 
               {showEmojiPicker ? <div className="message-emoji-picker">{['😀', '👍', '❤️', '🎉', '🙏', '😂'].map((emoji) => <button type="button" key={emoji} onClick={() => setMessageText((value) => value + emoji)}>{emoji}</button>)}</div> : null}
-              {selectedFile ? <div className="message-attachment-pending"><Icon name="fileText" size={14} /><span>{selectedFile.name}</span><button type="button" onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} aria-label="Remove attachment">×</button></div> : null}
               <form onSubmit={handleSendMessage} className="message-composer">
                 <button type="button" className="message-composer-add" disabled title="File attachments are not supported by the messaging API yet" aria-label="File attachments unavailable"><Icon name="plus" size={19} /></button>
                 <input type="text" className="form-control" placeholder={selectedGroup ? 'Type a message...' : 'Type a message to ' + (selectedUser.name || 'this member') + '...'} value={messageText} onChange={(event) => setMessageText(event.target.value)} aria-label="Message text" disabled={isGroupThread} />
