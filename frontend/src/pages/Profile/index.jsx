@@ -143,38 +143,52 @@ export const ProfilePage = () => {
         currentUser.email === profileData.email)
   );
 
-  // Follow, mute and block are local browser previews in this frontend phase.
-  const handleToggleFollow = () => {
-    if (!currentUser || !profileData) {
-      setErrorNotice('Sign in to preview follow actions.');
+  const handleToggleFollow = async () => {
+    if (!currentUser || !profileData || actionLoading) {
+      if (!currentUser) setErrorNotice('Sign in to follow users.');
       return;
     }
-    const following = !profileData.isFollowing;
-    const patch = {
-      isFollowing: following,
-      followersCount: Math.max(0, Number(profileData.followersCount || 0) + (following ? 1 : -1)),
-    };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    const followingIds = (() => { try { return JSON.parse(localStorage.getItem('guf-following-preview') || '[]'); } catch { return []; } })();
-    const nextFollowing = following ? [...new Set([...followingIds, String(profileData._id)])] : followingIds.filter((value) => value !== String(profileData._id));
-    try { localStorage.setItem('guf-following-preview', JSON.stringify(nextFollowing)); } catch { /* current profile state remains updated */ }
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = await usersApi.toggleFollow('user', profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Follow action failed.');
+      setProfileData((prev) => ({
+        ...prev,
+        isFollowing: Boolean(response.following),
+        followersCount: Math.max(0, Number(prev.followersCount || 0) + (response.following ? 1 : -1)),
+      }));
+    } catch (error) { setErrorNotice(error.message || 'Follow action failed.'); }
+    finally { setActionLoading(false); }
   };
 
-  const handleToggleBlock = () => {
-    if (!currentUser || !profileData) return;
-    const patch = { isBlocked: !profileData.isBlocked };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    setErrorNotice(patch.isBlocked ? 'Blocked in this browser preview only.' : 'Unblocked in this browser preview only.');
+  const handleToggleBlock = async () => {
+    if (!currentUser || !profileData || actionLoading) return;
+    const shouldBlock = !profileData.isBlocked;
+    if (shouldBlock && !window.confirm('Block this user? They will not be able to message you or view your direct profile.')) return;
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = shouldBlock ? await usersApi.block(profileData._id) : await usersApi.unblock(profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Block action failed.');
+      setProfileData((prev) => ({ ...prev, isBlocked: Boolean(response.blocked), ...(response.blocked ? { isFollowing: false } : {}) }));
+      setErrorNotice(response.message || (shouldBlock ? 'User blocked.' : 'User unblocked.'));
+    } catch (error) { setErrorNotice(error.message || 'Block action failed.'); }
+    finally { setActionLoading(false); }
   };
 
-  const handleToggleMute = () => {
-    if (!currentUser || !profileData) return;
-    const patch = { isMuted: !profileData.isMuted };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    setErrorNotice(patch.isMuted ? 'Muted in this browser preview only.' : 'Unmuted in this browser preview only.');
+  const handleToggleMute = async () => {
+    if (!currentUser || !profileData || actionLoading) return;
+    const shouldMute = !profileData.isMuted;
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = shouldMute ? await usersApi.mute(profileData._id) : await usersApi.unmute(profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Mute action failed.');
+      setProfileData((prev) => ({ ...prev, isMuted: Boolean(response.muted) }));
+      setErrorNotice(response.message || (shouldMute ? 'User muted.' : 'User unmuted.'));
+    } catch (error) { setErrorNotice(error.message || 'Mute action failed.'); }
+    finally { setActionLoading(false); }
   };
 
   const handleSaveProfile = async (event) => {
