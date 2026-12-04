@@ -147,6 +147,8 @@ export const uploadsApi = {
 export const eventsApi = {
   getAll: (params = {}) => request('/events' + buildQueryString(params)),
   create: (payload) => request('/events', { method: 'POST', body: JSON.stringify(payload) }),
+  getPending: () => request('/events/pending'),
+  review: (id, status, reviewNote = '') => request(`/events/${id}/review`, { method: 'PATCH', body: JSON.stringify({ status, reviewNote }) }),
   rsvp: (id) => request(`/events/${id}/rsvp`, { method: 'POST' }),
 };
 
@@ -174,6 +176,8 @@ export const usersApi = {
   getProfile: (id) => request(`/users/${id}`),
   updateProfile: (payload) =>
     request('/users/profile', { method: 'PATCH', body: JSON.stringify(payload) }),
+  uploadAvatar: (formData) =>
+    request('/users/avatar', { method: 'POST', body: formData }),
   getSaved: () => request('/users/saved'),
   toggleFollow: (targetType, targetId) =>
     request('/users/follow', {

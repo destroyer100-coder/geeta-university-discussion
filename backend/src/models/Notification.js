@@ -5,7 +5,7 @@ const notificationSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     type: {
       type: String,
-      enum: ['like', 'comment', 'reply', 'accepted_answer', 'post_request', 'join_request', 'request_approved', 'request_rejected', 'announcement'],
+      enum: ['like', 'comment', 'reply', 'comment_reply', 'accepted_answer', 'mention', 'mentioned', 'mention_created', 'post_request', 'join_request', 'request_approved', 'request_rejected', 'community_update', 'event', 'event_reminder', 'event_created', 'event_update', 'announcement'],
       required: true,
     },
     actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

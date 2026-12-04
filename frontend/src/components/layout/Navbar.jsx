@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../common/Icons';
 import { useAuth } from '../../context/AuthContext';
 import { useUnreadCounts } from '../../context/UnreadCountsContext';
-import { messagesApi, notificationsApi } from '../../services/api';
+import { notificationsApi } from '../../services/api';
 
 export const NOTIFICATIONS_CHANGED_EVENT = 'notifications:changed';
 
@@ -20,7 +20,6 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
   const { user, logout } = useAuth();
   const { counts } = useUnreadCounts();
   const unreadCount = counts.notifications;
-  const messageUnreadCount = counts.messages;
   const navigate = useNavigate();
   const searchRef = useRef(null);
   const rootRef = useRef(null);
@@ -28,7 +27,6 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
   const [openPopover, setOpenPopover] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [notificationPreview, setNotificationPreview] = useState([]);
-  const [messagePreview, setMessagePreview] = useState([]);
   const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
@@ -69,13 +67,9 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
       if (type === 'notifications') {
         const response = await notificationsApi.getAll();
         setNotificationPreview(response?.success && Array.isArray(response.data) ? response.data.slice(0, 4) : []);
-      } else {
-        const response = await messagesApi.getConversations();
-        setMessagePreview(response?.success && Array.isArray(response.data) ? response.data.slice(0, 4) : []);
       }
     } catch {
       if (type === 'notifications') setNotificationPreview([]);
-      else setMessagePreview([]);
     } finally {
       setPreviewLoading(false);
     }
@@ -162,27 +156,6 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
             )}
           </div>
 
-          <div className="persona-dropdown-container nav-preview-container">
-            <button type="button" className="btn-icon nav-action-button" title="Messages" aria-label="Open messages preview" aria-expanded={openPopover === 'messages'} onClick={() => openPreview('messages')}>
-              <Icon name="messageSquare" size={22} />
-              {messageUnreadCount > 0 && <span className="nav-count-badge nav-message-count">{messageUnreadCount > 99 ? '99+' : messageUnreadCount}</span>}
-            </button>
-            {openPopover === 'messages' && (
-              <div className="nav-popover" role="dialog" aria-label="Recent messages">
-                <div className="nav-popover-header"><span>Messages</span><span className="nav-popover-subtitle">Recent conversations</span></div>
-                {previewLoading ? <div className="nav-popover-empty">Loading conversations...</div> : messagePreview.length ? messagePreview.map((item) => {
-                  const person = item.user || {};
-                  return <Link key={item._id || person._id} to={person._id ? '/messages?user=' + person._id : '/messages'} className="nav-popover-item" onClick={() => setOpenPopover('')}>
-                    {person.avatar ? <img src={person.avatar} alt="" className="nav-popover-avatar" loading="lazy" /> : <span className="nav-popover-avatar nav-avatar-initials">{initials(person.name)}</span>}
-                    <span className="nav-popover-copy"><strong>{person.name || 'Conversation'}</strong><span>{item.lastMessage || ''}</span></span>
-                    {item.unreadCount > 0 && <span className="nav-popover-count">{item.unreadCount}</span>}
-                  </Link>;
-                }) : <div className="nav-popover-empty">No conversations to show.</div>}
-                <Link to="/messages" className="nav-popover-footer" onClick={() => setOpenPopover('')}>View All Messages <span>→</span></Link>
-              </div>
-            )}
-          </div>
-
           <div className="persona-dropdown-container">
             <button type="button" className="btn btn-secondary nav-account-trigger" aria-haspopup="true" aria-expanded={showPersonaMenu} aria-label={user ? 'Open profile menu' : 'Open sign-in menu'} onClick={() => { setOpenPopover(''); setShowPersonaMenu((value) => !value); }}>
               {user?.avatar ? <img src={user.avatar} alt="" /> : <span className="nav-user-initials">{initials(user?.name)}</span>}
@@ -201,7 +174,6 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
                     <Link to="/communities" className="persona-item" onClick={() => setShowPersonaMenu(false)}><Icon name="users" size={17} /><span>Community Management</span></Link>
                     <Link to="/saved" className="persona-item" onClick={() => setShowPersonaMenu(false)}><Icon name="bookmark" size={17} /><span>Saved Items</span></Link>
                     <Link to="/my-discussions" className="persona-item" onClick={() => setShowPersonaMenu(false)}><Icon name="activity" size={17} /><span>My Activity</span></Link>
-                    <Link to="/settings?section=help" className="persona-item" onClick={() => setShowPersonaMenu(false)}><Icon name="helpCircle" size={17} /><span>Help & Support</span></Link>
                     <Link to="/login" className="persona-item" onClick={() => setShowPersonaMenu(false)}><Icon name="repeat" size={17} /><span>Switch Account</span></Link>
                     <button type="button" className="persona-item nav-logout-item" onClick={() => { logout(); setShowPersonaMenu(false); }}><Icon name="logOut" size={17} /><span>Log Out</span></button>
                   </>

@@ -4,13 +4,9 @@ import routes from './routes/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { rateLimit } from './middleware/rateLimit.js';
 import { correlationIdMiddleware } from './middleware/correlationId.js';
-import { initStorage } from './config/storage.js';
 import { NODE_ENV, CORS_ORIGINS } from './config/env.js';
 
 const app = express();
-
-// Initialize disk storage for media uploads.
-initStorage();
 
 app.disable('x-powered-by');
 app.use(correlationIdMiddleware);
@@ -22,7 +18,25 @@ app.use(cors({
     if (NODE_ENV !== 'production' && CORS_ORIGINS.length === 0) {
       return callback(null, true);
     }
-    if (CORS_ORIGINS.includes(origin)) return callback(null, true);
+    // Allow the canonical frontend and this project's Vercel deployment URLs.
+    // Keep the match project/team-specific; never use a wildcard with credentials.
+    let isTrustedVercelOrigin = false;
+    try {
+      const parsedOrigin = new URL(origin);
+      isTrustedVercelOrigin =
+        parsedOrigin.protocol === 'https:' &&
+        parsedOrigin.origin === origin &&
+        (
+          parsedOrigin.hostname === 'geeta-university-discussion.vercel.app' ||
+          /^geeta-university-discussion-[a-z0-9]+-vanshjawla001-5775\.vercel\.app$/i.test(parsedOrigin.hostname)
+        );
+    } catch {
+      isTrustedVercelOrigin = false;
+    }
+
+    if (CORS_ORIGINS.includes(origin) || isTrustedVercelOrigin) {
+      return callback(null, true);
+    }
 
     const error = new Error('Origin is not allowed by CORS.');
     error.statusCode = 403;

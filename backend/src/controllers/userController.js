@@ -1,4 +1,5 @@
 import { User } from '../models/User.js';
+import { saveUpload, getUploadInfo, openUploadDownloadStream, deleteUpload, isValidUploadId } from '../services/gridfsStorage.js';
 import { Post } from '../models/Post.js';
 import { Comment } from '../models/Comment.js';
 import { Community } from '../models/Community.js';
@@ -258,6 +259,100 @@ export const getUserProfile = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+const isValidAvatarImage = (buffer, mimetype) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) return false;
+  if (mimetype === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimetype === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mimetype === 'image/gif') return ['GIF87a', 'GIF89a'].includes(buffer.subarray(0, 6).toString());
+  if (mimetype === 'image/webp') return buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP';
+  return false;
+};
+
+export const uploadAvatar = async (req, res, next) => {
+  let storageKey;
+  try {
+    const file = req.file;
+    if (!file || !isValidAvatarImage(file.buffer, file.mimetype)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Choose a valid JPG, PNG, GIF or WebP image smaller than 5 MB.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid profile image.' },
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user || user.isDeleted) {
+      return res.status(404).json({
+        success: false,
+        message: 'Account not found.',
+        error: { code: ERROR_CODES.NOT_FOUND, message: 'Account not found.' },
+      });
+    }
+
+    storageKey = await saveUpload({
+      buffer: file.buffer,
+      filename: `avatar-${req.user._id}-${Date.now()}`,
+      contentType: file.mimetype,
+      ownerId: req.user._id,
+      originalName: 'profile-avatar',
+    });
+
+    const previousAvatar = user.avatar;
+    user.avatar = `/api/users/avatar/${storageKey}`;
+    await user.save();
+
+    const previousId = typeof previousAvatar === 'string'
+      ? previousAvatar.split('/').pop()
+      : '';
+    if (previousId && previousId !== storageKey && isValidUploadId(previousId)) {
+      const previousInfo = await getUploadInfo(previousId).catch(() => null);
+      if (previousInfo && String(previousInfo.filename || '').startsWith('avatar-')) {
+        await deleteUpload(previousId).catch((error) => {
+          console.error('[Avatar] Previous avatar cleanup failed:', error.message);
+        });
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: 'Profile photo updated successfully.',
+      data: { avatar: user.avatar },
+    });
+  } catch (error) {
+    if (storageKey) await deleteUpload(storageKey).catch(() => {});
+    return next(error);
+  }
+};
+
+export const serveAvatar = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUploadId(id)) {
+      return res.status(404).end();
+    }
+    const info = await getUploadInfo(id);
+    if (!info || !String(info.filename || '').startsWith('avatar-')) {
+      return res.status(404).end();
+    }
+    const mime = info.metadata?.contentType;
+    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(mime)) {
+      return res.status(404).end();
+    }
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Length', info.length);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=60');
+    const stream = openUploadDownloadStream(id);
+    stream.on('error', (error) => {
+      if (!res.headersSent) next(error);
+      else res.destroy(error);
+    });
+    return stream.pipe(res);
+  } catch (error) {
+    return next(error);
   }
 };
 

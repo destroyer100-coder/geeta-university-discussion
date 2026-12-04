@@ -77,7 +77,6 @@ const navItems = [
   { to: '/communities', label: 'Communities', icon: 'users', end: true },
   { to: '/events', label: 'Events', icon: 'calendar' },
   { to: '/people', label: 'People', icon: 'userCheck' },
-  { to: '/messages', label: 'Messages', icon: 'messageSquare', badgeKey: 'messages' },
   { to: '/notifications', label: 'Notifications', icon: 'bell', badgeKey: 'notifications' },
   { to: '/my-discussions', label: 'My Discussions', icon: 'messageSquare' },
   { to: '/saved', label: 'Saved', icon: 'bookmark' },

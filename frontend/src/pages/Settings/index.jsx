@@ -61,17 +61,9 @@ const initials = (name = '') =>
 
 const SECTIONS = [
   { key: 'account', label: 'Account Settings', icon: 'userCheck' },
-  { key: 'privacy', label: 'Privacy & Visibility', icon: 'shieldCheck' },
-  { key: 'notifications', label: 'Notifications', icon: 'bell' },
   { key: 'appearance', label: 'Appearance', icon: 'image' },
-  { key: 'security', label: 'Security', icon: 'lock' },
-  { key: 'connections', label: 'Connected Accounts', icon: 'link' },
-  { key: 'data', label: 'Data & Privacy', icon: 'fileText' },
   { key: 'communities', label: 'Manage Communities', icon: 'users' },
   { key: 'moderation', label: 'Moderation & Rules', icon: 'shieldCheck' },
-  { key: 'language', label: 'Language & Region', icon: 'globe' },
-  { key: 'accessibility', label: 'Accessibility', icon: 'eye' },
-  { key: 'help', label: 'About & Help', icon: 'helpCircle' },
 ];
 
 const InfoItem = ({ label, value }) => (
@@ -107,6 +99,7 @@ export const SettingsPage = () => {
     bio: user?.bio || '',
   });
   const [avatarPreview, setAvatarPreview] = useState('');
+  const [avatarFile, setAvatarFile] = useState(null);
   const avatarInputRef = useRef(null);
   const [preferences, setPreferences] = useState(readPreferences);
   const [savedPreferences, setSavedPreferences] = useState(readPreferences);
@@ -178,6 +171,7 @@ export const SettingsPage = () => {
       setNotice('Choose an image smaller than 5 MB.');
       return;
     }
+    setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
 
@@ -209,11 +203,23 @@ export const SettingsPage = () => {
     }
 
     try {
+      let updatedUser = null;
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append('avatar', avatarFile);
+        const avatarResponse = await usersApi.uploadAvatar(formData);
+        if (!avatarResponse?.success || !avatarResponse?.data?.avatar) {
+          throw new Error(avatarResponse?.message || 'Your profile photo could not be uploaded.');
+        }
+        updatedUser = { ...(user || {}), avatar: avatarResponse.data.avatar };
+        if (updateUser) updateUser({ avatar: avatarResponse.data.avatar });
+      }
       const response = await usersApi.updateProfile(profilePayload);
       if (!response?.success || !response?.data) {
         throw new Error(response?.message || 'Your profile could not be updated.');
       }
-      if (updateUser) updateUser(response.data);
+      updatedUser = { ...response.data, ...(updatedUser?.avatar ? { avatar: updatedUser.avatar } : {}) };
+      if (updateUser) updateUser(updatedUser);
       setProfileForm((current) => ({
         ...current,
         name: response.data.name || current.name,
@@ -222,11 +228,9 @@ export const SettingsPage = () => {
         year: response.data.year || '',
       }));
       setEditingAccount(false);
-      const photoWasPreviewOnly = Boolean(avatarPreview);
       setAvatarPreview('');
-      setNotice(photoWasPreviewOnly
-        ? 'Your profile fields were saved. Profile photo upload is not supported by the current backend API, so the photo was not changed.'
-        : 'Your profile changes have been saved to your account.');
+      setAvatarFile(null);
+      setNotice('Your profile changes have been saved to your account.');
     } catch (error) {
       setNotice(error.message || 'Your profile could not be updated. Please try again.');
     }
@@ -347,14 +351,7 @@ export const SettingsPage = () => {
                       <InfoItem label="Batch" value={user?.batch} />
                     </section>
                   </div>
-                  <section className="settings-account-actions">
-                    <h3>Account Actions</h3>
-                    <div className="settings-action-grid">
-                      <button type="button" onClick={() => { setDialogAction('Change Password'); setDialogValue(''); }}><Icon name="lock" size={17} /><span><strong>Change Password</strong><small>Update your account password</small></span><Icon name="chevronRight" size={16} /></button>
-                      <button type="button" onClick={() => { setDialogAction('Update Email'); setDialogValue(user?.email || ''); }}><Icon name="mail" size={17} /><span><strong>Update Email</strong><small>Change your email address</small></span><Icon name="chevronRight" size={16} /></button>
-                      <button type="button" onClick={() => { setDialogAction('Update Phone'); setDialogValue(user?.phone || ''); }}><Icon name="phone" size={17} /><span><strong>Update Phone</strong><small>Change your phone number</small></span><Icon name="chevronRight" size={16} /></button>
-                    </div>
-                  </section>
+
                   <section className="settings-danger-zone">
                     <div><strong>Danger Zone</strong><p>Irreversible actions. Proceed with care.</p></div>
                     <button type="button" className="btn btn-outline settings-danger-button" onClick={handleDeleteAccount}>Delete Account</button>
@@ -366,7 +363,7 @@ export const SettingsPage = () => {
                   <form onSubmit={saveProfilePreview} className="settings-profile-edit">
                     <div className="settings-photo-edit">
                       {currentAvatar ? <img src={currentAvatar} alt="Profile preview" /> : <span>{initials(currentName)}</span>}
-                      <div><strong>Profile Photo</strong><small>JPG, PNG or WebP. Max size 5 MB.</small><div className="settings-photo-actions"><input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarChange} hidden /><button type="button" className="btn btn-primary btn-sm" onClick={() => avatarInputRef.current?.click()}><Icon name="upload" size={15} /> Upload New</button><button type="button" className="btn btn-outline btn-sm" onClick={() => setAvatarPreview('')}>Remove</button></div></div>
+                      <div><strong>Profile Photo</strong><small>JPG, PNG or WebP. Max size 5 MB.</small><div className="settings-photo-actions"><input ref={avatarInputRef} type="file" accept="image/*" onChange={handleAvatarChange} hidden /><button type="button" className="btn btn-primary btn-sm" onClick={() => avatarInputRef.current?.click()}><Icon name="upload" size={15} /> Upload New</button></div></div>
                     </div>
                     <h3 className="settings-form-section-title">Basic Information</h3>
                     <div className="settings-form-grid">

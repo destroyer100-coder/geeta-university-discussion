@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { communitiesApi, postsApi, eventsApi } from '../../../services/api';
 import { PostCard } from '../../../components/post/PostCard';
 import { useAuth } from '../../../context/AuthContext';
@@ -11,6 +11,7 @@ const readLocalList = (key) => { try { return JSON.parse(localStorage.getItem(ke
 
 export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [community, setCommunity] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -28,6 +29,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const [activeTab, setActiveTab] = useState('discussions'); // 'discussions' | 'rules' | 'members' | 'settings' | 'requests' | 'audit'
   const [loading, setLoading] = useState(true);
   const [showRequestModal, setShowRequestModal] = useState(false);
+  const [postRequestReason, setPostRequestReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
   // Settings form state (Point 8)
@@ -53,12 +55,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
         ? res.data
         : readLocalList('guf-community-cache').find((item) => String(item._id) === String(id) || String(item.slug || '') === String(id));
       if (comm) {
-        const settingPreview = readLocalMap('guf-community-settings-preview')[String(comm._id)] || {};
         const membershipPreview = readLocalMap('guf-community-membership-preview');
         const hasMembershipPreview = Object.prototype.hasOwnProperty.call(membershipPreview, String(comm._id));
         comm = {
           ...comm,
-          ...settingPreview,
           ...(hasMembershipPreview ? {
             isCurrentUserMember: Boolean(membershipPreview[String(comm._id)]),
             currentUserMembership: { ...(comm.currentUserMembership || {}), status: membershipPreview[String(comm._id)] ? 'active' : 'none' },
@@ -167,12 +167,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       console.error('Failed to load community:', err);
       const cachedCommunity = readLocalList('guf-community-cache').find((item) => String(item._id) === String(id) || String(item.slug || '') === String(id));
       if (cachedCommunity) {
-        const settingPreview = readLocalMap('guf-community-settings-preview')[String(cachedCommunity._id)] || {};
         const membershipPreview = readLocalMap('guf-community-membership-preview');
         const hasMembershipPreview = Object.prototype.hasOwnProperty.call(membershipPreview, String(cachedCommunity._id));
         setCommunity({
           ...cachedCommunity,
-          ...settingPreview,
           ...(hasMembershipPreview ? {
             isCurrentUserMember: Boolean(membershipPreview[String(cachedCommunity._id)]),
             currentUserMembership: { ...(cachedCommunity.currentUserMembership || {}), status: membershipPreview[String(cachedCommunity._id)] ? 'active' : 'none' },
@@ -208,39 +206,85 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     }
   };
 
-  const handleReviewPost = (postId, action) => {
-    const nextStatus = action === 'approve' ? 'published' : 'rejected';
-    setPendingPosts((items) => items.filter((item) => String(item._id) !== String(postId)));
-    setPosts((items) => items.map((item) => String(item._id) === String(postId) ? { ...item, status: nextStatus } : item));
-    setLocalActionNotice('Post ' + nextStatus + ' in this browser preview only.');
+  const handleReviewPost = async (postId, action) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await postsApi.review(postId, { action });
+      if (!response?.success) throw new Error(response?.message || 'Post review failed.');
+      const nextStatus = action === 'approve' ? 'published' : 'rejected';
+      setPendingPosts((items) => items.filter((item) => String(item._id) !== String(postId)));
+      setPosts((items) => items.map((item) => String(item._id) === String(postId) ? { ...item, status: nextStatus } : item));
+      setLocalActionNotice(action === 'approve' ? 'Post approved and published.' : 'Post rejected.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Post review failed.');
+    } finally { setActionLoading(false); }
   };
 
-  const handleReviewRequest = (requestId, status) => {
-    setPostRequests((items) => items.map((item) => String(item._id) === String(requestId) ? { ...item, status } : item));
-    setLocalActionNotice('Request marked ' + status + ' in this browser preview only.');
+  const handleReviewRequest = async (requestId, status) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.reviewPostRequest(requestId, { status });
+      if (!response?.success) throw new Error(response?.message || 'Post request review failed.');
+      setPostRequests((items) => items.map((item) => String(item._id) === String(requestId) ? { ...item, status } : item));
+      setLocalActionNotice('Post request ' + status + '.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Post request review failed.');
+    } finally { setActionLoading(false); }
   };
 
-  const handleReviewJoinRequest = (userId, status) => {
-    setJoinRequests((items) => items.filter((item) => String(item.user?._id || item.user) !== String(userId)));
-    setLocalActionNotice('Join request ' + (status === 'active' ? 'approved' : 'rejected') + ' in this browser preview only.');
+  const handleReviewJoinRequest = async (userId, status) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.reviewJoinRequest(community._id, userId, { status });
+      if (!response?.success) throw new Error(response?.message || 'Join request review failed.');
+      setJoinRequests((items) => items.filter((item) => String(item.user?._id || item.user) !== String(userId)));
+      setCommunityMembers((items) => status === 'active'
+        ? [...items, response.data?.member || response.data].filter((item) => item?._id)
+        : items);
+      setLocalActionNotice(status === 'active' ? 'Join request approved.' : 'Join request rejected.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Join request review failed.');
+    } finally { setActionLoading(false); }
   };
 
-  const handleToggleEventRsvp = (eventItem) => {
-    const id = String(eventItem._id);
-    const rsvps = readLocalList('guf-event-rsvp-preview');
-    const next = rsvps.includes(id) ? rsvps.filter((value) => value !== id) : [...rsvps, id];
-    try { localStorage.setItem('guf-event-rsvp-preview', JSON.stringify(next)); } catch { /* current view still updates */ }
-    setCommunityEvents((items) => items.map((item) => {
-      if (String(item._id) !== id) return item;
-      const attendeeIds = (item.attendees || []).map((person) => String(person?._id || person));
-      const currentId = String(user?._id || 'local-preview-user');
-      const withoutCurrent = (item.attendees || []).filter((person) => String(person?._id || person) !== currentId);
-      return { ...item, attendees: next.includes(id) ? (attendeeIds.includes(currentId) ? item.attendees : [...withoutCurrent, currentId]) : withoutCurrent };
-    }));
+  const handleToggleEventRsvp = async (eventItem) => {
+    if (!eventItem?._id) return;
+    if (user?.isGuestPreview) {
+      const id = String(eventItem._id);
+      const rsvps = readLocalList('guf-event-rsvp-preview');
+      const next = rsvps.includes(id) ? rsvps.filter((value) => value !== id) : [...rsvps, id];
+      try { localStorage.setItem('guf-event-rsvp-preview', JSON.stringify(next)); } catch { /* current view still updates */ }
+      setCommunityEvents((items) => items.map((item) => {
+        if (String(item._id) !== id) return item;
+        const currentId = String(user?._id || 'local-preview-user');
+        const withoutCurrent = (item.attendees || []).filter((person) => String(person?._id || person) !== currentId);
+        return { ...item, attendees: next.includes(id) ? [...withoutCurrent, currentId] : withoutCurrent };
+      }));
+      return;
+    }
+    if (!user?._id) {
+      setLocalActionNotice('Sign in to register for this event.');
+      return;
+    }
+    try {
+      const response = await eventsApi.rsvp(eventItem._id);
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Event registration could not be updated.');
+      setCommunityEvents((items) => items.map((item) => String(item._id) === String(eventItem._id) ? response.data : item));
+      setLocalActionNotice(response.message || 'Event registration updated.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Event registration could not be updated.');
+    }
   };
 
-  const handleSaveSettings = (event) => {
+  const handleSaveSettings = async (event) => {
     event.preventDefault();
+    if (!community?._id || actionLoading) return;
     const permissions = {
       ...(community.permissions || {}),
       visibility: settingsPolicy.visibility,
@@ -252,17 +296,42 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       allowAnonymousPosts: settingsPolicy.allowAnonymousPosts,
     };
     const patch = {
-      name: settingsPolicy.name,
+      name: settingsPolicy.name.trim(),
       description: settingsPolicy.description,
       category: settingsPolicy.category,
       maxPinnedPosts: settingsPolicy.maxPinnedPosts,
       permissions,
     };
-    setCommunity((current) => ({ ...current, ...patch }));
-    const previews = readLocalMap('guf-community-settings-preview');
-    previews[String(community._id)] = patch;
-    try { localStorage.setItem('guf-community-settings-preview', JSON.stringify(previews)); } catch { /* current page remains interactive */ }
-    setLocalActionNotice('Community settings updated in this browser preview only.');
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.updateSettings(community._id, patch);
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Community settings could not be saved.');
+      setCommunity((current) => ({ ...current, ...response.data }));
+      setLocalActionNotice('Community settings saved successfully.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Community settings could not be saved.');
+    } finally { setActionLoading(false); }
+  };
+
+  const handleSubmitPostRequest = async (event) => {
+    event.preventDefault();
+    if (!community?._id || actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.requestToPost(community._id, {
+        title: 'Request to post in ' + community.name,
+        body: postRequestReason.trim() || 'I would like permission to publish discussions in this community.',
+        reason: postRequestReason.trim(),
+      });
+      if (!response?.success) throw new Error(response?.message || 'Your request could not be submitted.');
+      setShowRequestModal(false);
+      setPostRequestReason('');
+      setLocalActionNotice(response.message || 'Your request has been sent to the community moderators.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Your request could not be submitted.');
+    } finally { setActionLoading(false); }
   };
 
   if (loading) {
@@ -442,9 +511,16 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       {/* TAB: EVENTS */}
       {activeTab === 'events' && (
         <div className="card community-tab-panel">
-          <h3>Community Events</h3>
+          <div className="community-events-heading" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <h3>Community Events</h3>
+            {(user?.role === 'admin' || isOwner || ['owner', 'moderator'].includes(String(community.currentUserRole || '').toLowerCase())) && (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => navigate('/events', { state: { openCreateForCommunity: community._id } })}>
+                <Icon name="plus" size={16} /> Create Event
+              </button>
+            )}
+          </div>
           {communityEvents.length ? communityEvents.map((eventItem) => {
-            const attending = readLocalList('guf-event-rsvp-preview').includes(String(eventItem._id));
+            const attending = Boolean(user?._id && (eventItem.attendees || []).some((person) => String(person?._id || person) === String(user._id)));
             return (
               <article className="community-event-row" key={eventItem._id}>
                 <div className="community-event-date"><strong>{new Date(eventItem.date).toLocaleDateString([], { day: '2-digit' })}</strong><span>{new Date(eventItem.date).toLocaleDateString([], { month: 'short' })}</span></div>
@@ -841,11 +917,18 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
       </div>
 
       {showRequestModal ? (
-        <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setShowRequestModal(false); }}>
+        <div className="modal-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !actionLoading) setShowRequestModal(false); }}>
           <section className="modal-content create-post-request-preview" role="dialog" aria-modal="true" aria-label="Request to post">
             <h3>Request to Post</h3>
-            <p>Your request can be previewed here. No request is sent to the community server during this phase.</p>
-            <button type="button" className="btn btn-primary" onClick={() => { setShowRequestModal(false); setLocalActionNotice('Post request recorded in this browser preview only.'); }}>Confirm Preview</button>
+            <p>Send a request to the community head and moderators for permission to publish discussions.</p>
+            <form onSubmit={handleSubmitPostRequest}>
+              <label htmlFor="post-request-reason">Why would you like to post in this community?</label>
+              <textarea id="post-request-reason" value={postRequestReason} onChange={(event) => setPostRequestReason(event.target.value)} maxLength={1000} rows={4} placeholder="Briefly explain what you would like to contribute..." />
+              <div className="modal-actions">
+                <button type="button" className="btn btn-secondary" disabled={actionLoading} onClick={() => setShowRequestModal(false)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" disabled={actionLoading}>{actionLoading ? 'Sending...' : 'Send Request'}</button>
+              </div>
+            </form>
           </section>
         </div>
       ) : null}    </div>

@@ -2,16 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../common/Icons';
 import { useAuth } from '../../context/AuthContext';
+import { postsApi, commentsApi } from '../../services/api';
 
-// Helper for relative / clean timestamps
-const readCommentStore = () => {
-  try { return JSON.parse(localStorage.getItem('guf-comment-preview') || '{}'); } catch { return {}; }
-};
-const persistComments = (postId, comments) => {
-  const store = readCommentStore();
-  store[String(postId)] = comments;
-  try { localStorage.setItem('guf-comment-preview', JSON.stringify(store)); } catch { /* Current component state remains usable. */ }
-};
 const formatTimeAgo = (dateString) => {
   if (!dateString) return '';
   const date = new Date(dateString);
@@ -37,7 +29,7 @@ export const CommentsSection = ({
   canDeleteComments = false,
 }) => {
   const { user } = useAuth();
-  const [comments, setComments] = useState(() => [...initialComments, ...(readCommentStore()[String(postId)] || [])]);
+  const [comments, setComments] = useState(initialComments);
 
   // Top composer state
   const [isComposerExpanded, setIsComposerExpanded] = useState(false);
@@ -57,63 +49,43 @@ export const CommentsSection = ({
   // Active "More (...)" menu dropdown state
   const [activeMenuId, setActiveMenuId] = useState(null);
 
-  // Synchronize when initialComments change
   React.useEffect(() => {
-    setComments((current) => {
-      const local = readCommentStore()[String(postId)] || [];
-      const localIds = new Set(local.map((item) => String(item._id)));
-      return [...initialComments, ...local.filter((item) => !initialComments.some((entry) => String(entry._id) === String(item._id)))];
-    });
+    setComments(initialComments);
   }, [initialComments, postId]);
 
-  const saveComments = (nextComments) => {
-    setComments(nextComments);
-    persistComments(postId, nextComments.filter((item) => item.isLocalPreview));
-  };
+  const saveComments = (nextComments) => setComments(nextComments);
 
-  const localComment = (body, parentComment = null) => ({
-    _id: 'local-comment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
-    body,
-    parentComment,
-    createdAt: new Date().toISOString(),
-    isEdited: false,
-    isAccepted: false,
-    isLiked: false,
-    likesCount: 0,
-    replies: [],
-    author: user ? {
-      _id: user._id,
-      name: user.name,
-      avatar: user.avatar,
-      department: user.department,
-      year: user.year,
-    } : { name: 'Guest', _id: 'local-guest' },
-    isLocalPreview: true,
-  });
-
-  const handlePostComment = (event) => {
+  const handlePostComment = async (event) => {
     event?.preventDefault();
     if (!newCommentText.trim() || submittingComment) return;
+    if (!user) return window.alert('Please sign in to comment.');
     setSubmittingComment(true);
-    const next = [...comments, localComment(newCommentText.trim())];
-    saveComments(next);
-    setNewCommentText('');
-    setIsComposerExpanded(false);
-    setSubmittingComment(false);
+    try {
+      const response = await postsApi.addComment(postId, { body: newCommentText.trim() });
+      if (response.success && response.data) {
+        setComments((items) => [...items, { ...response.data, replies: response.data.replies || [] }]);
+        setNewCommentText('');
+        setIsComposerExpanded(false);
+      }
+    } catch (error) { window.alert(error.message || 'Comment could not be added.'); }
+    finally { setSubmittingComment(false); }
   };
 
-  const handlePostReply = (parentCommentId) => {
+  const handlePostReply = async (parentCommentId) => {
     if (!replyText.trim() || submittingReply) return;
+    if (!user) return window.alert('Please sign in to reply.');
     setSubmittingReply(true);
-    const reply = localComment(replyText.trim(), parentCommentId);
-    const next = comments.map((comment) => comment._id === parentCommentId
-      ? { ...comment, replies: [...(comment.replies || []), reply] }
-      : comment
-    );
-    saveComments(next);
-    setReplyText('');
-    setReplyingToId(null);
-    setSubmittingReply(false);
+    try {
+      const response = await postsApi.addComment(postId, { body: replyText.trim(), parentComment: parentCommentId });
+      if (response.success && response.data) {
+        const reply = { ...response.data, replies: [] };
+        setComments((items) => items.map((comment) => comment._id === parentCommentId
+          ? { ...comment, replies: [...(comment.replies || []), reply] } : comment));
+        setReplyText('');
+        setReplyingToId(null);
+      }
+    } catch (error) { window.alert(error.message || 'Reply could not be added.'); }
+    finally { setSubmittingReply(false); }
   };
 
   const updateComment = (commentId, updater) => {
@@ -127,33 +99,44 @@ export const CommentsSection = ({
     saveComments(next);
   };
 
-  const handleLike = (commentId) => {
-    updateComment(commentId, (comment) => {
-      const liked = !comment.isLiked;
-      return { ...comment, isLiked: liked, likesCount: Math.max(0, Number(comment.likesCount || 0) + (liked ? 1 : -1)) };
-    });
+  const handleLike = async (commentId) => {
+    if (!user) return window.alert('Please sign in to like comments.');
+    try {
+      const response = await commentsApi.like(commentId);
+      updateComment(commentId, (comment) => ({ ...comment, isLiked: Boolean(response.liked), likesCount: Number(response.likesCount || 0) }));
+    } catch (error) { window.alert(error.message || 'Comment like could not be updated.'); }
   };
 
-  const handleSaveEdit = (commentId) => {
+  const handleSaveEdit = async (commentId) => {
     if (!editText.trim() || savingEdit) return;
     setSavingEdit(true);
-    updateComment(commentId, (comment) => ({ ...comment, body: editText.trim(), isEdited: true }));
-    setEditingCommentId(null);
-    setEditText('');
-    setSavingEdit(false);
+    try {
+      const response = await commentsApi.update(commentId, { body: editText.trim() });
+      const updated = response.data;
+      updateComment(commentId, (comment) => ({ ...comment, ...(updated || {}), body: updated?.body || editText.trim(), isEdited: true }));
+      setEditingCommentId(null);
+      setEditText('');
+    } catch (error) { window.alert(error.message || 'Comment could not be updated.'); }
+    finally { setSavingEdit(false); }
   };
 
-  const handleDelete = (commentId) => {
-    if (!window.confirm('Hide this comment from your local preview?')) return;
-    const next = comments
-      .filter((comment) => comment._id !== commentId)
-      .map((comment) => ({ ...comment, replies: (comment.replies || []).filter((reply) => reply._id !== commentId) }));
-    saveComments(next);
-    setActiveMenuId(null);
+  const handleDelete = async (commentId) => {
+    if (!window.confirm('Delete this comment?')) return;
+    try {
+      await commentsApi.delete(commentId);
+      const next = comments
+        .filter((comment) => comment._id !== commentId)
+        .map((comment) => ({ ...comment, replies: (comment.replies || []).filter((reply) => reply._id !== commentId) }));
+      saveComments(next);
+      setActiveMenuId(null);
+    } catch (error) { window.alert(error.message || 'Comment could not be deleted.'); }
   };
 
-  const handleAcceptAnswer = (commentId) => {
-    saveComments(comments.map((comment) => ({ ...comment, isAccepted: comment._id === commentId ? !comment.isAccepted : false })));
+  const handleAcceptAnswer = async (commentId) => {
+    try {
+      const response = await commentsApi.acceptAnswer(commentId);
+      saveComments(comments.map((comment) => ({ ...comment, isAccepted: comment._id === commentId ? Boolean(response.isAccepted) : false })));
+    } catch (error) { window.alert(error.message || 'Accepted answer could not be updated.'); }
   };
 
   const currentUserAvatar = user?.avatar || '';

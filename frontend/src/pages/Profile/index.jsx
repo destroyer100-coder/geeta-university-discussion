@@ -29,7 +29,7 @@ const writeProfilePreview = (id, patch) => {
 export const ProfilePage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user: currentUser, logout } = useAuth();
+  const { user: currentUser, updateUser } = useAuth();
 
   const [profileData, setProfileData] = useState(null);
   const [userPosts, setUserPosts] = useState([]);
@@ -47,6 +47,7 @@ export const ProfilePage = () => {
   const [editDepartment, setEditDepartment] = useState('');
   const [editYear, setEditYear] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
+  const [editAvatarFile, setEditAvatarFile] = useState(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Target User ID: if no id or 'me', use currentUser
@@ -76,11 +77,9 @@ export const ProfilePage = () => {
     try {
       const res = await usersApi.getProfile(targetUserId);
       if (res.success && res.data) {
-        const followingIds = (() => { try { return JSON.parse(localStorage.getItem('guf-following-preview') || '[]'); } catch { return []; } })();
-        const localPreview = readProfilePreview()[String(targetUserId)] || {};
-        setProfileData({ ...res.data, ...localPreview, ...(followingIds.includes(String(targetUserId)) ? { isFollowing: true } : (localPreview.isFollowing === false ? { isFollowing: false } : {})) });
-        const localPosts = readLocalPosts(targetUserId);
+        setProfileData(res.data);
         const serverPosts = res.data.posts || [];
+        const localPosts = currentUser?.isGuestPreview ? readLocalPosts(targetUserId) : [];
         const serverIds = new Set(serverPosts.map((post) => String(post._id)));
         setUserPosts([...localPosts.filter((post) => !serverIds.has(String(post._id))), ...serverPosts]);
         setUserComments(res.data.comments || []);
@@ -142,60 +141,104 @@ export const ProfilePage = () => {
         currentUser.email === profileData.email)
   );
 
-  // Follow, mute and block are local browser previews in this frontend phase.
-  const handleToggleFollow = () => {
-    if (!currentUser || !profileData) {
-      setErrorNotice('Sign in to preview follow actions.');
+  const handleToggleFollow = async () => {
+    if (!currentUser || !profileData || actionLoading) {
+      if (!currentUser) setErrorNotice('Sign in to follow users.');
       return;
     }
-    const following = !profileData.isFollowing;
-    const patch = {
-      isFollowing: following,
-      followersCount: Math.max(0, Number(profileData.followersCount || 0) + (following ? 1 : -1)),
-    };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    const followingIds = (() => { try { return JSON.parse(localStorage.getItem('guf-following-preview') || '[]'); } catch { return []; } })();
-    const nextFollowing = following ? [...new Set([...followingIds, String(profileData._id)])] : followingIds.filter((value) => value !== String(profileData._id));
-    try { localStorage.setItem('guf-following-preview', JSON.stringify(nextFollowing)); } catch { /* current profile state remains updated */ }
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = await usersApi.toggleFollow('user', profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Follow action failed.');
+      setProfileData((prev) => ({
+        ...prev,
+        isFollowing: Boolean(response.following),
+        followersCount: Math.max(0, Number(prev.followersCount || 0) + (response.following ? 1 : -1)),
+      }));
+    } catch (error) { setErrorNotice(error.message || 'Follow action failed.'); }
+    finally { setActionLoading(false); }
   };
 
-  const handleToggleBlock = () => {
-    if (!currentUser || !profileData) return;
-    const patch = { isBlocked: !profileData.isBlocked };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    setErrorNotice(patch.isBlocked ? 'Blocked in this browser preview only.' : 'Unblocked in this browser preview only.');
+  const handleToggleBlock = async () => {
+    if (!currentUser || !profileData || actionLoading) return;
+    const shouldBlock = !profileData.isBlocked;
+    if (shouldBlock && !window.confirm('Block this user? They will not be able to message you or view your direct profile.')) return;
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = shouldBlock ? await usersApi.block(profileData._id) : await usersApi.unblock(profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Block action failed.');
+      setProfileData((prev) => ({ ...prev, isBlocked: Boolean(response.blocked), ...(response.blocked ? { isFollowing: false } : {}) }));
+      setErrorNotice(response.message || (shouldBlock ? 'User blocked.' : 'User unblocked.'));
+    } catch (error) { setErrorNotice(error.message || 'Block action failed.'); }
+    finally { setActionLoading(false); }
   };
 
-  const handleToggleMute = () => {
-    if (!currentUser || !profileData) return;
-    const patch = { isMuted: !profileData.isMuted };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    setErrorNotice(patch.isMuted ? 'Muted in this browser preview only.' : 'Unmuted in this browser preview only.');
+  const handleToggleMute = async () => {
+    if (!currentUser || !profileData || actionLoading) return;
+    const shouldMute = !profileData.isMuted;
+    setActionLoading(true);
+    setErrorNotice('');
+    try {
+      const response = shouldMute ? await usersApi.mute(profileData._id) : await usersApi.unmute(profileData._id);
+      if (!response?.success) throw new Error(response?.message || 'Mute action failed.');
+      setProfileData((prev) => ({ ...prev, isMuted: Boolean(response.muted) }));
+      setErrorNotice(response.message || (shouldMute ? 'User muted.' : 'User unmuted.'));
+    } catch (error) { setErrorNotice(error.message || 'Mute action failed.'); }
+    finally { setActionLoading(false); }
   };
 
-  // Profile edits update this screen and browser-local preview storage only.
-  const handleSaveProfile = (event) => {
+  const handleSaveProfile = async (event) => {
     event.preventDefault();
-    if (!profileData) return;
+    if (!profileData || !isOwnProfile) return;
     setSavingProfile(true);
-    const patch = {
-      name: editName.trim(),
-      bio: editBio,
-      department: editDepartment,
-      year: editYear,
-      avatar: editAvatar,
-    };
-    setProfileData((prev) => ({ ...prev, ...patch }));
-    writeProfilePreview(profileData._id, patch);
-    if (isOwnProfile) {
-      try { localStorage.setItem('guf-profile-preview', JSON.stringify(patch)); } catch { /* Session state remains updated. */ }
+    setErrorNotice(null);
+    try {
+      const patch = {
+        name: editName.trim(),
+        bio: editBio,
+        department: editDepartment,
+        year: editYear,
+      };
+
+      if (currentUser?.isGuestPreview) {
+        const previewPatch = { ...patch, ...(editAvatar ? { avatar: editAvatar } : {}) };
+        setProfileData((prev) => ({ ...prev, ...previewPatch }));
+        writeProfilePreview(profileData._id, previewPatch);
+        try { localStorage.setItem('guf-profile-preview', JSON.stringify(previewPatch)); } catch {}
+        setShowEditModal(false);
+        setErrorNotice('Guest preview changes are saved only in this browser.');
+        return;
+      }
+
+      let avatarUrl = profileData.avatar || '';
+      if (editAvatarFile) {
+        const formData = new FormData();
+        formData.append('avatar', editAvatarFile);
+        const avatarResponse = await usersApi.uploadAvatar(formData);
+        if (!avatarResponse?.success || !avatarResponse?.data?.avatar) {
+          throw new Error(avatarResponse?.message || 'Profile photo upload failed.');
+        }
+        avatarUrl = avatarResponse.data.avatar;
+      }
+
+      const response = await usersApi.updateProfile(patch);
+      if (!response?.success || !response?.data) {
+        throw new Error(response?.message || 'Profile update failed.');
+      }
+      const updated = { ...response.data, avatar: avatarUrl };
+      setProfileData((prev) => ({ ...prev, ...updated }));
+      if (updateUser) updateUser(updated);
+      setEditAvatar(avatarUrl);
+      setEditAvatarFile(null);
+      setShowEditModal(false);
+      setErrorNotice('Profile updated successfully.');
+    } catch (error) {
+      setErrorNotice(error.message || 'Profile could not be updated.');
+    } finally {
+      setSavingProfile(false);
     }
-    setShowEditModal(false);
-    setErrorNotice('Profile changes are saved in this browser preview only.');
-    setSavingProfile(false);
   };
 
   // Copy Profile Link
@@ -223,7 +266,7 @@ export const ProfilePage = () => {
     return <div style={{ textAlign: 'center', padding: '60px', color: 'var(--text-muted)' }}>Loading member profile...</div>;
   }
 
-  if (errorNotice || !profileData) {
+  if (!profileData) {
     return (
       <div className="card" style={{ padding: '40px', textAlign: 'center', margin: '40px auto', maxWidth: '600px' }}>
         <div style={{ fontSize: '3rem', marginBottom: '12px' }}>🔒</div>
@@ -240,6 +283,7 @@ export const ProfilePage = () => {
 
   return (
     <div className="page-shell page-profile">
+      {errorNotice ? <div className="settings-notice" role="status">{errorNotice}</div> : null}
       {/* Profile Header Card */}
       <div className="card" style={{ padding: '0', overflow: 'hidden', marginBottom: '20px' }}>
         {/* Cover Banner */}
@@ -756,14 +800,29 @@ export const ProfilePage = () => {
               </div>
 
               <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Avatar Image URL</label>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Profile Photo</label>
                 <input
-                  type="url"
+                  type="file"
                   className="form-control"
-                  placeholder="https://images.unsplash.com/..."
-                  value={editAvatar}
-                  onChange={(e) => setEditAvatar(e.target.value)}
+                  accept="image/jpeg,image/png,image/gif,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (!['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)) {
+                      setErrorNotice('Choose a JPG, PNG, GIF or WebP image.');
+                      event.target.value = '';
+                      return;
+                    }
+                    if (file.size > 5 * 1024 * 1024) {
+                      setErrorNotice('Choose an image smaller than 5 MB.');
+                      event.target.value = '';
+                      return;
+                    }
+                    setEditAvatarFile(file);
+                    setEditAvatar(URL.createObjectURL(file));
+                  }}
                 />
+                <small>JPG, PNG, GIF or WebP. Maximum 5 MB.</small>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

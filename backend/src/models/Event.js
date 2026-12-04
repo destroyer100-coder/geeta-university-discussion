@@ -2,9 +2,11 @@ import mongoose from 'mongoose';
 
 const eventSchema = new mongoose.Schema(
   {
-    community: { type: mongoose.Schema.Types.ObjectId, ref: 'Community', required: true },
+    community: { type: mongoose.Schema.Types.ObjectId, ref: 'Community', default: null },
     organizer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     title: { type: String, required: true, trim: true },
+    status: { type: String, enum: ['pending', 'published', 'rejected'], default: 'pending', index: true },
+    reviewNote: { type: String, default: '' },
     date: { type: Date, required: true },
     time: { type: String, default: '10:00 AM' },
     venue: { type: String, required: true },

@@ -17,12 +17,6 @@ const writeMap = (key, value) => {
 const readList = (key) => {
   try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
 };
-const localPreviewMessage = (message) => ({
-  ...message,
-  _id: message._id || 'local-message-' + Date.now(),
-  createdAt: message.createdAt || new Date().toISOString(),
-  isLocalPreview: true,
-});
 
 export const MessagesPage = () => {
   const { user } = useAuth();
@@ -41,11 +35,9 @@ export const MessagesPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [errorNotice, setErrorNotice] = useState('');
-  const [selectedFile, setSelectedFile] = useState(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [detailTab, setDetailTab] = useState('info');
   const [mutedGroupIds, setMutedGroupIds] = useState(() => readList('guf-muted-group-preview'));
-  const fileInputRef = useRef(null);
   const threadEndRef = useRef(null);
 
   const loadConversations = async () => {
@@ -128,15 +120,10 @@ export const MessagesPage = () => {
     try {
       const response = await messagesApi.getWithUser(person._id);
       const serverMessages = response?.success && Array.isArray(response.data) ? response.data : [];
-      const localMap = readMap('guf-direct-message-preview');
-      const localMessages = localMap[String(person._id)] || [];
-      setMessages([...serverMessages, ...localMessages].sort((a, b) =>
-        new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()
-      ));
+      setMessages(serverMessages.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()));
     } catch (error) {
-      const localMap = readMap('guf-direct-message-preview');
-      setMessages(localMap[String(person._id)] || []);
-      setErrorNotice(error.message || 'Messages could not be loaded. Local preview messages remain available.');
+      setMessages([]);
+      setErrorNotice(error.message || 'Messages could not be loaded.');
     } finally {
       setLoadingThread(false);
     }
@@ -179,7 +166,6 @@ export const MessagesPage = () => {
     setSelectedGroup(null);
     setSelectedUser(person);
     setMessageText('');
-    setSelectedFile(null);
     setShowEmojiPicker(false);
   };
 
@@ -192,62 +178,42 @@ export const MessagesPage = () => {
     setShowEmojiPicker(false);
   };
 
-  const saveLocalThread = (threadId, nextMessages, isGroup) => {
-    const key = isGroup ? 'guf-group-message-preview' : 'guf-direct-message-preview';
-    const store = readMap(key);
-    store[String(threadId)] = nextMessages.filter((item) => item.isLocalPreview);
-    writeMap(key, store);
-  };
-
-  const handleSendMessage = (event) => {
+  const handleSendMessage = async (event) => {
     event.preventDefault();
-    if ((!selectedUser && !selectedGroup) || (!messageText.trim() && !selectedFile)) return;
-
-    const message = localPreviewMessage({
-      sender: getId(user) || 'local-preview-user',
-      receiver: selectedUser?._id || null,
-      body: messageText.trim() || (selectedFile ? 'Shared a file' : ''),
-      attachment: selectedFile ? {
-        name: selectedFile.name,
-        size: selectedFile.size,
-        type: selectedFile.type,
-      } : null,
-      read: true,
-    });
-
-    const nextMessages = [...messages, message];
-    setMessages(nextMessages);
-    if (selectedGroup) {
-      saveLocalThread(selectedGroup._id, nextMessages, true);
-    } else {
-      saveLocalThread(selectedUser._id, nextMessages, false);
+    if (!selectedUser?._id || selectedGroup || !messageText.trim()) return;
+    setErrorNotice('');
+    try {
+      const response = await messagesApi.sendMessage({ receiverId: selectedUser._id, body: messageText.trim() });
+      if (!response?.success || !response.data) throw new Error(response?.message || 'Message could not be sent.');
+      setMessages((current) => [...current, response.data]);
       setConversations((current) => {
         const id = String(selectedUser._id);
         const existing = current.find((item) => getId(item.user) === id);
-        return [{
-          _id: existing?._id || 'local-conversation-' + id,
-          user: selectedUser,
-          lastMessage: message.body,
-          lastMessageAt: message.createdAt,
-          unreadCount: 0,
-          isLocalPreview: true,
-        }, ...current.filter((item) => getId(item.user) !== id)];
+        return [{ _id: response.data.conversation || existing?._id, user: selectedUser, lastMessage: response.data.body, lastMessageAt: response.data.createdAt, unreadCount: 0 }, ...current.filter((item) => getId(item.user) !== id)];
       });
+      setMessageText('');
+      setShowEmojiPicker(false);
+      await loadConversations();
+    } catch (error) {
+      setErrorNotice(error.message || 'Message could not be sent. Please try again.');
     }
-    setMessageText('');
-    setSelectedFile(null);
-    setShowEmojiPicker(false);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleDeleteMessage = (messageId, unsend = false) => {
-    const nextMessages = messages.map((message) => message._id === messageId
-      ? { ...message, body: unsend ? 'This message was deleted.' : message.body, isDeleted: unsend, isHidden: !unsend }
-      : message
-    ).filter((message) => !message.isHidden);
-    setMessages(nextMessages);
-    if (selectedGroup) saveLocalThread(selectedGroup._id, nextMessages, true);
-    else if (selectedUser) saveLocalThread(selectedUser._id, nextMessages, false);
+  const handleDeleteMessage = async (messageId, unsend = false) => {
+    const target = messages.find((message) => String(message._id) === String(messageId));
+    if (!target || target.isLocalPreview) return;
+    setErrorNotice('');
+    try {
+      if (unsend) {
+        await messagesApi.deleteForEveryone(messageId);
+        setMessages((current) => current.map((message) => String(message._id) === String(messageId) ? { ...message, body: '[Message deleted by sender]', isDeleted: true } : message));
+      } else {
+        await messagesApi.deleteForMe(messageId);
+        setMessages((current) => current.filter((message) => String(message._id) !== String(messageId)));
+      }
+    } catch (error) {
+      setErrorNotice(error.message || 'Message could not be deleted.');
+    }
   };
 
   const toggleGroupNotifications = () => {
@@ -353,10 +319,8 @@ export const MessagesPage = () => {
                       </div>
                       <div className="message-bubble-meta">
                         <time dateTime={message.createdAt}>{message.createdAt ? new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</time>
-                        {message.isLocalPreview ? <>
-                          {!message.isDeleted ? <button type="button" onClick={() => handleDeleteMessage(message._id, true)} title="Unsend local message">Unsend</button> : null}
-                          <button type="button" onClick={() => handleDeleteMessage(message._id, false)} title="Delete local message">Delete</button>
-                        </> : null}
+                        {!message.isDeleted && isMine ? <button type="button" onClick={() => handleDeleteMessage(message._id, true)} title="Delete message for everyone">Unsend</button> : null}
+                        <button type="button" onClick={() => handleDeleteMessage(message._id, false)} title="Delete message for you">Delete</button>
                       </div>
                     </div>
                   );
@@ -365,15 +329,13 @@ export const MessagesPage = () => {
               </div>
 
               {showEmojiPicker ? <div className="message-emoji-picker">{['😀', '👍', '❤️', '🎉', '🙏', '😂'].map((emoji) => <button type="button" key={emoji} onClick={() => setMessageText((value) => value + emoji)}>{emoji}</button>)}</div> : null}
-              {selectedFile ? <div className="message-attachment-pending"><Icon name="fileText" size={14} /><span>{selectedFile.name}</span><button type="button" onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }} aria-label="Remove attachment">×</button></div> : null}
               <form onSubmit={handleSendMessage} className="message-composer">
-                <input ref={fileInputRef} type="file" hidden onChange={(event) => setSelectedFile(event.target.files?.[0] || null)} />
-                <button type="button" className="message-composer-add" onClick={() => fileInputRef.current?.click()} aria-label="Attach file" title="Attach file"><Icon name="plus" size={19} /></button>
-                <input type="text" className="form-control" placeholder={selectedGroup ? 'Type a message...' : 'Type a message to ' + (selectedUser.name || 'this member') + '...'} value={messageText} onChange={(event) => setMessageText(event.target.value)} aria-label="Message text" />
+                <button type="button" className="message-composer-add" disabled title="File attachments are not supported by the messaging API yet" aria-label="File attachments unavailable"><Icon name="plus" size={19} /></button>
+                <input type="text" className="form-control" placeholder={selectedGroup ? 'Type a message...' : 'Type a message to ' + (selectedUser.name || 'this member') + '...'} value={messageText} onChange={(event) => setMessageText(event.target.value)} aria-label="Message text" disabled={isGroupThread} />
                 <button type="button" className="message-composer-emoji" onClick={() => setShowEmojiPicker((value) => !value)} aria-label="Add emoji">☺</button>
-                <button type="submit" className="btn btn-primary" disabled={!messageText.trim() && !selectedFile}><Icon name="send" size={17} /><span>Send</span></button>
+                <button type="submit" className="btn btn-primary" disabled={isGroupThread || !messageText.trim()}><Icon name="send" size={17} /><span>Send</span></button>
               </form>
-              <p className="message-local-note">{isGroupThread ? 'Group messages' : 'New direct messages'} are local previews in this frontend phase and are not sent to other members.</p>
+              <p className="message-local-note">{isGroupThread ? 'Group chat is not supported yet. These are community membership listings, not message threads.' : 'Direct messages are sent to the server. File attachments and group chat are not supported yet.'}</p>
             </>
           ) : (
             <div className="message-empty-thread">{errorNotice || 'Select a conversation or open a member profile to start a direct message.'}</div>

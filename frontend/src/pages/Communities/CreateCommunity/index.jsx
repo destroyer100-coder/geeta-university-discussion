@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { Icon } from '../../../components/common/Icons';
+import { communitiesApi } from '../../../services/api';
 
 const COMMUNITY_CATEGORIES = [
   'CSE',
@@ -40,7 +41,7 @@ export const CreateCommunity = () => {
         <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎉</div>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '8px', letterSpacing: '-0.5px' }}>Community created</h2>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '24px' }}>
-          <strong>{created.name}</strong> is available in this browser preview. You&rsquo;re the local preview owner.
+          <strong>{created.name}</strong> is successfully created and saved to the university community directory.
         </p>
         <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
           <button onClick={() => navigate(`/communities/${created.slug || created._id}`)} className="btn btn-primary">
@@ -69,38 +70,29 @@ export const CreateCommunity = () => {
     if (errors[key]) setErrors({ ...errors, [key]: null });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setServerError(null);
-    if (!validate()) return;
+    if (!validate() || submitting) return;
+    if (!user?._id || user?.isGuestPreview) {
+      setServerError('Sign in with a registered university account to create a community.');
+      return;
+    }
     setSubmitting(true);
-    const slugBase = form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const community = {
-      _id: 'local-community-' + Date.now(),
-      slug: slugBase + '-preview',
-      name: form.name.trim(),
-      description: form.description.trim(),
-      category: form.category,
-      owner: user,
-      moderators: [],
-      memberCount: 1,
-      isCurrentUserMember: true,
-      currentUserRole: 'owner',
-      currentUserMembershipStatus: 'joined',
-      currentUserMembership: { status: 'active' },
-      currentUserPermission: { allowed: true },
-      permissions: { visibility: form.visibility, postPolicy: 'MEMBERS', commentPolicy: 'EVERYONE', sharePolicy: 'EVERYONE', allowPostRequests: false, requirePostApproval: false },
-      rules: [],
-      isLocalPreview: true,
-      createdAt: new Date().toISOString(),
-    };
     try {
-      const cached = JSON.parse(localStorage.getItem('guf-community-cache') || '[]');
-      localStorage.setItem('guf-community-cache', JSON.stringify([community, ...cached.filter((item) => String(item._id) !== String(community._id))].slice(0, 100)));
-      setCreated(community);
+      const response = await communitiesApi.create({
+        name: form.name.trim(),
+        description: form.description.trim(),
+        category: form.category,
+        visibility: form.visibility,
+      });
+      if (!response?.success || !response.data?._id) {
+        throw new Error(response?.message || 'The community could not be created.');
+      }
+      setCreated(response.data);
       window.dispatchEvent(new Event('communities:changed'));
-    } catch {
-      setServerError('This browser could not store the community preview. Please free some browser storage and try again.');
+    } catch (error) {
+      setServerError(error.message || 'The community could not be created. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -116,7 +108,7 @@ export const CreateCommunity = () => {
       </div>
 
       <p style={{ color: 'var(--text-secondary)', marginBottom: '32px' }}>
-        Start a new university community. You&rsquo;ll be its owner and can manage members, settings, and posts.
+        Start a new university community. You&rsquo;re now its owner and can manage members, settings, and posts.
       </p>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
