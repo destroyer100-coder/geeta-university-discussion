@@ -405,7 +405,9 @@ export const EventsPage = () => {
           {pageEvents.map((item) => {
             const date = new Date(item.date);
             const attending = isUserAttending(item, user?._id);
-            const past = date.getTime() < Date.now();
+            // Event dates are calendar-day values; a noon timestamp must not mark
+            // today's event as ended merely because the current time is before noon.
+            const past = localDateValue(item.date) < todayKey;
             return (
               <article key={item._id} className="event-card">
                 <div className="event-date-block">
