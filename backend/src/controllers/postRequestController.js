@@ -86,14 +86,23 @@ export const createPostRequest = async (req, res, next) => {
       status: POST_REQUEST_STATUS.PENDING,
     });
 
-    // Notify community owner & moderators
-    await notificationService.notify({
-      userId: community.owner,
+    // Notify the owner and only moderators delegated to manage posting requests.
+    const delegatedModerators = await CommunityMember.find({
+      community: community._id,
+      status: 'active',
+      role: COMMUNITY_MEMBER_ROLES.MODERATOR,
+      delegatedPermissions: DELEGATED_PERMISSIONS.MANAGE_REQUESTS,
+    }).distinct('user');
+    const recipientIds = [...new Set([community.owner, ...delegatedModerators]
+      .filter(Boolean)
+      .map((recipient) => recipient.toString()))];
+    await Promise.all(recipientIds.map((recipientId) => notificationService.notify({
+      userId: recipientId,
       actorId: req.user._id,
       type: 'post_request',
       message: `${req.user.name} submitted a request to post in "${community.name}".`,
       target: { modelType: 'Community', id: community._id.toString(), title: community.name },
-    });
+    })));
 
     res.status(201).json({
       success: true,
