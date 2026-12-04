@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { PostRequest } from '../models/PostRequest.js';
 import { Community } from '../models/Community.js';
 import { CommunityMember } from '../models/CommunityMember.js';
@@ -17,7 +18,30 @@ import {
 export const createPostRequest = async (req, res, next) => {
   try {
     const { id: communityId } = req.params;
-    const { title, body, reason, tags = [], draftPayload } = req.body;
+    const { title, body, reason, tags = [], draftPayload } = req.body || {};
+
+    if (!mongoose.isValidObjectId(communityId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid community ID.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid community ID.' },
+      });
+    }
+    if (title != null && (typeof title !== 'string' || title.trim().length > 160)) {
+      return res.status(400).json({ success: false, message: 'Request title must be 160 characters or fewer.' });
+    }
+    if (body != null && (typeof body !== 'string' || body.trim().length > 4000)) {
+      return res.status(400).json({ success: false, message: 'Request details must be 4,000 characters or fewer.' });
+    }
+    if (reason != null && (typeof reason !== 'string' || reason.trim().length > 1000)) {
+      return res.status(400).json({ success: false, message: 'Request reason must be 1,000 characters or fewer.' });
+    }
+    if (!Array.isArray(tags) || tags.length > 10 || tags.some((tag) => typeof tag !== 'string' || tag.length > 40)) {
+      return res.status(400).json({ success: false, message: 'Provide up to 10 valid tags (40 characters each).' });
+    }
+    if (draftPayload != null && (typeof draftPayload !== 'object' || Array.isArray(draftPayload))) {
+      return res.status(400).json({ success: false, message: 'Draft details must be an object.' });
+    }
 
     const community = await Community.findById(communityId);
     if (!community) {
