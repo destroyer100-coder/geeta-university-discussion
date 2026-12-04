@@ -30,6 +30,7 @@ const notificationTarget = (item) => {
 
 const filterOptions = [
   { key: 'all', label: 'All' },
+  { key: 'unread', label: 'Unread' },
   { key: 'mentions', label: 'Mentions' },
   { key: 'replies', label: 'Replies' },
   { key: 'communities', label: 'Communities' },
@@ -175,7 +176,7 @@ export const NotificationsPage = () => {
                   className={'notification-row' + (item.read ? '' : ' is-unread')}
                 >
                   <span className={'notification-type-icon notification-type-' + notificationGroup(item.type)}>
-                    <Icon name={notificationGroup(item.type) === 'discussion' ? 'messageSquare' : notificationGroup(item.type) === 'community' ? 'users' : 'bell'} size={20} />
+                    <Icon name={notificationGroup(item.type) === 'replies' ? 'messageSquare' : notificationGroup(item.type) === 'communities' ? 'users' : notificationGroup(item.type) === 'events' ? 'calendar' : 'bell'} size={20} />
                   </span>
                   {item.actor?.avatar ? (
                     <img className="notification-actor-avatar" src={item.actor.avatar} alt="" loading="lazy" decoding="async" />
