@@ -77,11 +77,9 @@ export const ProfilePage = () => {
     try {
       const res = await usersApi.getProfile(targetUserId);
       if (res.success && res.data) {
-        const followingIds = (() => { try { return JSON.parse(localStorage.getItem('guf-following-preview') || '[]'); } catch { return []; } })();
-        const localPreview = readProfilePreview()[String(targetUserId)] || {};
-        setProfileData({ ...res.data, ...localPreview, ...(followingIds.includes(String(targetUserId)) ? { isFollowing: true } : (localPreview.isFollowing === false ? { isFollowing: false } : {})) });
-        const localPosts = readLocalPosts(targetUserId);
+        setProfileData(res.data);
         const serverPosts = res.data.posts || [];
+        const localPosts = currentUser?.isGuestPreview ? readLocalPosts(targetUserId) : [];
         const serverIds = new Set(serverPosts.map((post) => String(post._id)));
         setUserPosts([...localPosts.filter((post) => !serverIds.has(String(post._id))), ...serverPosts]);
         setUserComments(res.data.comments || []);
