@@ -209,21 +209,51 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     }
   };
 
-  const handleReviewPost = (postId, action) => {
-    const nextStatus = action === 'approve' ? 'published' : 'rejected';
-    setPendingPosts((items) => items.filter((item) => String(item._id) !== String(postId)));
-    setPosts((items) => items.map((item) => String(item._id) === String(postId) ? { ...item, status: nextStatus } : item));
-    setLocalActionNotice('Post ' + nextStatus + ' in this browser preview only.');
+  const handleReviewPost = async (postId, action) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await postsApi.review(postId, { action });
+      if (!response?.success) throw new Error(response?.message || 'Post review failed.');
+      const nextStatus = action === 'approve' ? 'published' : 'rejected';
+      setPendingPosts((items) => items.filter((item) => String(item._id) !== String(postId)));
+      setPosts((items) => items.map((item) => String(item._id) === String(postId) ? { ...item, status: nextStatus } : item));
+      setLocalActionNotice(action === 'approve' ? 'Post approved and published.' : 'Post rejected.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Post review failed.');
+    } finally { setActionLoading(false); }
   };
 
-  const handleReviewRequest = (requestId, status) => {
-    setPostRequests((items) => items.map((item) => String(item._id) === String(requestId) ? { ...item, status } : item));
-    setLocalActionNotice('Request marked ' + status + ' in this browser preview only.');
+  const handleReviewRequest = async (requestId, status) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.reviewPostRequest(requestId, { status });
+      if (!response?.success) throw new Error(response?.message || 'Post request review failed.');
+      setPostRequests((items) => items.map((item) => String(item._id) === String(requestId) ? { ...item, status } : item));
+      setLocalActionNotice('Post request ' + status + '.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Post request review failed.');
+    } finally { setActionLoading(false); }
   };
 
-  const handleReviewJoinRequest = (userId, status) => {
-    setJoinRequests((items) => items.filter((item) => String(item.user?._id || item.user) !== String(userId)));
-    setLocalActionNotice('Join request ' + (status === 'active' ? 'approved' : 'rejected') + ' in this browser preview only.');
+  const handleReviewJoinRequest = async (userId, status) => {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setLocalActionNotice('');
+    try {
+      const response = await communitiesApi.reviewJoinRequest(community._id, userId, { status });
+      if (!response?.success) throw new Error(response?.message || 'Join request review failed.');
+      setJoinRequests((items) => items.filter((item) => String(item.user?._id || item.user) !== String(userId)));
+      setCommunityMembers((items) => status === 'active'
+        ? [...items, response.data?.member || response.data].filter((item) => item?._id)
+        : items);
+      setLocalActionNotice(status === 'active' ? 'Join request approved.' : 'Join request rejected.');
+    } catch (error) {
+      setLocalActionNotice(error.message || 'Join request review failed.');
+    } finally { setActionLoading(false); }
   };
 
   const handleToggleEventRsvp = async (eventItem) => {
