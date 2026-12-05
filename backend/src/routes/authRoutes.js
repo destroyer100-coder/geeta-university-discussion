@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   getMe,
+  googleLogin,
   login,
   register,
   resendVerificationEmail,
@@ -11,6 +12,7 @@ import { validate } from '../middleware/validate.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import {
   validateEmailVerification,
+  validateGoogleLogin,
   validateLogin,
   validateRegister,
   validateResendVerification,
@@ -24,6 +26,7 @@ const resendLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 3, actionKey: '
 
 router.post('/register', registerLimiter, validate(validateRegister), register);
 router.post('/login', loginLimiter, validate(validateLogin), login);
+router.post('/google', loginLimiter, validate(validateGoogleLogin), googleLogin);
 router.post('/verify-email', verifyLimiter, validate(validateEmailVerification), verifyEmail);
 router.post('/resend-verification', resendLimiter, validate(validateResendVerification), resendVerificationEmail);
 router.get('/me', authenticate, getMe);

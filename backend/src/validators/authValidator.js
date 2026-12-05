@@ -40,3 +40,11 @@ export const validateResendVerification = (data) => {
   if (!isPlainObject(data) || !isEmail(data.email)) return 'A valid email address is required.';
   return null;
 };
+
+export const validateGoogleLogin = (data) => {
+  if (!isPlainObject(data)) return 'A valid request body is required.';
+  if (typeof data.credential !== 'string' || data.credential.trim().length < 10 || data.credential.length > 4096) {
+    return 'A valid Google ID token credential is required.';
+  }
+  return null;
+};

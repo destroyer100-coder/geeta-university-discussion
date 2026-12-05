@@ -145,3 +145,10 @@ export const PORT = Number.parseInt(process.env.PORT || '5000', 10);
 export const MONGODB_URI = process.env.MONGODB_URI;
 export const JWT_SECRET = process.env.JWT_SECRET;
 export const UPLOAD_DIR = path.resolve(__dirname, '../../uploads');
+export const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+export const GOOGLE_ALLOWED_DOMAINS = (
+  process.env.GOOGLE_ALLOWED_DOMAINS || 'geetauniversity.edu.in'
+)
+  .split(',')
+  .map((value) => value.trim().toLowerCase().replace(/^@/, ''))
+  .filter(Boolean);

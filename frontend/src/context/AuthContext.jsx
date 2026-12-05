@@ -52,6 +52,15 @@ export const AuthProvider = ({ children }) => {
     return res;
   };
 
+  const loginWithGoogle = async (credential) => {
+    const res = await authApi.googleLogin(credential);
+    if (res.success && res.token) {
+      setAuthToken(res.token);
+      setUser(res.user);
+    }
+    return res;
+  };
+
   const register = async (userData) => {
     const res = await authApi.register(userData);
     if (res.success && res.token) {
@@ -87,7 +96,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, switchPersona, DEMO_ACCOUNTS }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, logout, switchPersona, DEMO_ACCOUNTS }}>
       {children}
     </AuthContext.Provider>
   );

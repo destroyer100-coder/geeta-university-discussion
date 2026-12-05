@@ -30,7 +30,11 @@ export const request = async (endpoint, options = {}) => {
   if (response.status === 401 && token) {
     console.warn('Session expired or unauthorized. Clearing stored token.');
     // Only remove token if not logging in/registering
-    if (!endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+    if (
+      !endpoint.includes('/auth/login') &&
+      !endpoint.includes('/auth/register') &&
+      !endpoint.includes('/auth/google')
+    ) {
       removeAuthToken();
     }
   }
@@ -61,6 +65,8 @@ const buildQueryString = (params = {}) => {
 export const authApi = {
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  googleLogin: (credential) =>
+    request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
   register: (payload) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   verifyEmail: (email, token) =>

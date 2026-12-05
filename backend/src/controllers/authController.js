@@ -1,13 +1,18 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
 import { User } from '../models/User.js';
 import {
   EMAIL_VERIFICATION_REQUIRED,
+  GOOGLE_ALLOWED_DOMAINS,
+  GOOGLE_CLIENT_ID,
   JWT_SECRET,
   UNIVERSITY_EMAIL_DOMAINS,
 } from '../config/env.js';
 import { sendVerificationEmail } from '../services/emailService.js';
+
+const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
 const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED';
 const GENERIC_RESEND_MESSAGE = 'If the account exists and still needs verification, a verification email will be sent shortly.';
@@ -194,6 +199,102 @@ export const resendVerificationEmail = async (req, res, next) => {
     }
 
     return res.json({ success: true, message: GENERIC_RESEND_MESSAGE });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const googleLogin = async (req, res, next) => {
+  try {
+    if (!googleClient || !GOOGLE_CLIENT_ID) {
+      return res.status(503).json({
+        success: false,
+        message: 'Google Sign-In is not configured on this server yet.',
+      });
+    }
+
+    let payload;
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken: req.body.credential.trim(),
+        audience: GOOGLE_CLIENT_ID,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired Google sign-in token. Please try again.',
+      });
+    }
+
+    const email = normalizeEmail(payload?.email);
+    if (!email || !payload?.email_verified) {
+      return res.status(401).json({
+        success: false,
+        message: 'Your Google account email must be verified to sign in.',
+      });
+    }
+
+    const domain = email.slice(email.lastIndexOf('@') + 1);
+    if (!GOOGLE_ALLOWED_DOMAINS.includes(domain)) {
+      return res.status(403).json({
+        success: false,
+        message: `Only @${GOOGLE_ALLOWED_DOMAINS.join(', @')} Google accounts are allowed.`,
+      });
+    }
+
+    let user = await User.findOne({ email }).select('+googleId');
+    if (user) {
+      if (user.isDeleted) {
+        return res.status(403).json({
+          success: false,
+          message: 'This account is no longer active.',
+        });
+      }
+
+      let changed = false;
+      if (!user.googleId && payload.sub) {
+        user.googleId = payload.sub;
+        changed = true;
+      }
+      if (!user.verified) {
+        user.verified = true;
+        changed = true;
+      }
+      if (!user.emailVerifiedAt) {
+        user.emailVerifiedAt = new Date();
+        changed = true;
+      }
+      if (
+        payload.picture &&
+        (!user.avatar || user.avatar.includes('api.dicebear.com'))
+      ) {
+        user.avatar = payload.picture;
+        changed = true;
+      }
+      if (changed) {
+        await user.save();
+      }
+    } else {
+      const displayName = (payload.name || email.split('@')[0] || 'Student').trim().slice(0, 100);
+      user = await User.create({
+        name: displayName,
+        email,
+        googleId: payload.sub || null,
+        role: 'student',
+        verified: true,
+        emailVerifiedAt: new Date(),
+        avatar:
+          payload.picture ||
+          `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(displayName)}`,
+      });
+    }
+
+    return res.json({
+      success: true,
+      token: generateToken(user._id),
+      user: publicUser(user),
+    });
   } catch (error) {
     next(error);
   }
