@@ -54,6 +54,8 @@ html[data-theme='dark'] {
   --bg-muted: #18261f;
   --bg-elevated: #14221b;
   --bg-hover: #1b2c23;
+  --primary-light: rgba(22, 163, 74, 0.16);
+  --primary-border: rgba(74, 222, 128, 0.3);
   --text-main: #ecfdf5;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
@@ -75,7 +77,7 @@ html[data-theme='dark'] .home-cta-card {
 }
 
 html[data-theme='dark'] .form-control,
-html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']),
+html[data-theme='dark'] input:not([type='checkbox']):not([type='radio']):not(.login-input),
 html[data-theme='dark'] select,
 html[data-theme='dark'] textarea {
   background-color: #0f1914;
@@ -111,6 +113,38 @@ html[data-theme='dark'] .gu-home-hero {
 
 .gu-home-hero-accent {
   color: #b45309;
+}
+
+html[data-theme='dark'] .gu-home-hero-accent {
+  color: #facc15;
+}
+
+.badge-campus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  font-size: 0.7rem;
+}
+
+html[data-theme='dark'] .badge-campus {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+html[data-theme='dark'] .badge-primary {
+  background-color: rgba(22, 163, 74, 0.16);
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+html[data-theme='dark'] .badge-accent {
+  background-color: rgba(234, 179, 8, 0.14);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.28);
 }
 
 html[data-theme='dark'] .gu-home-hero-accent {
@@ -321,6 +355,27 @@ html[data-theme='dark'] .gu-warning-box {
 .gu-dropdown-item:hover {
   background: var(--primary-light);
   color: var(--primary);
+}
+
+.gu-dropdown-item-accent,
+.gu-dropdown-link-accent {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+html[data-theme='dark'] .gu-dropdown-item:hover {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+html[data-theme='dark'] .gu-dropdown-item-accent,
+html[data-theme='dark'] .gu-dropdown-link-accent {
+  color: #4ade80 !important;
+}
+
+html[data-theme='dark'] .gu-side-row-link.active {
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
 }
 
 /* ==================== Left Sidebar (Flush Emerald Theme) ==================== */

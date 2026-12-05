@@ -503,7 +503,10 @@ export const DiscussionDetails = () => {
                     <span className="badge badge-primary">{community.name}</span>
                   </Link>
                 ) : (
-                  <span className="badge badge-accent">🌐 Campus-Wide</span>
+                  <span className="badge badge-campus">
+                    <Icon name="globe" size={12} />
+                    <span>Campus-Wide</span>
+                  </span>
                 )}
               </div>
               <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>

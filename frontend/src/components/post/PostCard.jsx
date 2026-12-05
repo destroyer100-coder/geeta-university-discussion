@@ -294,8 +294,9 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
                   </span>
                 </Link>
               ) : (
-                <span className="badge badge-accent" style={{ fontSize: '0.7rem' }}>
-                  🌐 Campus-Wide
+                <span className="badge badge-campus">
+                  <Icon name="globe" size={12} />
+                  <span>Campus-Wide</span>
                 </span>
               )}
             </div>

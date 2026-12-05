@@ -11,6 +11,9 @@ export const Icon = ({ name, size = 18, className = '', color = 'currentColor', 
     compass: (
       <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm3.5 6.5l-2 5.5-5.5 2 2-5.5 5.5-2z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     ),
+    globe: (
+      <path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 0c2.5 2.7 3.8 6.2 3.8 10s-1.3 7.3-3.8 10m0-20c-2.5 2.7-3.8 6.2-3.8 10s1.3 7.3 3.8 10M2.6 9h18.8M2.6 15h18.8" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    ),
     users: (
       <path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     ),

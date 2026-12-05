@@ -335,12 +335,11 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
                         <Link
                           to="/profile/me"
                           onClick={() => setOpenMenu(null)}
+                          className="gu-dropdown-link-accent"
                           style={{
                             display: 'inline-block',
                             marginTop: '4px',
                             fontSize: '0.75rem',
-                            fontWeight: 700,
-                            color: 'var(--primary)',
                           }}
                         >
                           View Profile →
@@ -382,8 +381,7 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
                     <Link
                       to="/login"
                       onClick={() => setOpenMenu(null)}
-                      className="gu-dropdown-item"
-                      style={{ color: 'var(--primary)', fontWeight: 700 }}
+                      className="gu-dropdown-item gu-dropdown-item-accent"
                     >
                       <Icon name="lock" size={15} />
                       <span>Sign In with University Email</span>
