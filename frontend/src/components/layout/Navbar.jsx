@@ -129,21 +129,9 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
 
         {/* Brand */}
         <Link to="/" className="nav-brand">
-          <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <path
-              d="M32 4L56 13V30C56 45.2 45.6 56.3 32 60C18.4 56.3 8 45.2 8 30V13L32 4Z"
-              stroke="#FACC15"
-              strokeWidth="4"
-              fill="rgba(250, 204, 21, 0.12)"
-            />
-            <path
-              d="M32 18V43M23 24C25.5 22 29 22 32 24C35 22 38.5 22 41 24V38C38.5 36.4 35 36.4 32 38.2C29 36.4 25.5 36.4 23 38V24Z"
-              stroke="#FACC15"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <span className="nav-brand-crest-wrap">
+            <img src="/geeta-logo.png" alt="Geeta University Crest" className="nav-brand-crest-img" />
+          </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span className="brand-text-main">
               GEETA <span className="brand-text-gold">UNIVERSITY</span>

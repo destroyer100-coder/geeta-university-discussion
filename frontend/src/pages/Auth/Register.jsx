@@ -36,6 +36,16 @@ export const RegisterPage = () => {
   return (
     <div style={{ maxWidth: '480px', margin: '40px auto', padding: '0 16px' }}>
       <div className="card" style={{ padding: '32px' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', padding: '8px 14px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+            <img src="/geeta-logo.png" alt="Geeta University Crest" style={{ width: '36px', height: '40px', objectFit: 'contain' }} />
+            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.05 }}>
+              <span style={{ fontSize: '1.1rem', fontWeight: 900, letterSpacing: '0.04em', color: '#e06d22' }}>GEETA</span>
+              <span style={{ fontSize: '0.75rem', fontWeight: 800, letterSpacing: '0.06em', color: '#1e356b' }}>UNIVERSITY</span>
+              <span style={{ fontSize: '0.6rem', fontWeight: 700, color: '#e06d22', marginTop: '2px' }}>Panipat, Delhi NCR, INDIA</span>
+            </div>
+          </div>
+        </div>
         <h2 style={{ fontSize: '1.4rem', fontWeight: 800, textAlign: 'center', marginBottom: '6px' }}>
           Create University Account
         </h2>

@@ -208,6 +208,26 @@ html[data-theme='dark'] .gu-warning-box {
   color: #ffffff;
 }
 
+.nav-brand-crest-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+
+.nav-brand-crest-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
 .nav-brand-divider {
   width: 1px;
   height: 24px;

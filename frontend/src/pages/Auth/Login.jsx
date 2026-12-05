@@ -100,40 +100,13 @@ export const LoginPage = () => {
       <section className="login-hero" aria-label="Geeta University Discussion Forum overview">
         <div className="login-hero-top">
           <div className="login-brand">
-            <svg
-              className="login-brand-crest"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                d="M32 4L56 13V30C56 45.2 45.6 56.3 32 60C18.4 56.3 8 45.2 8 30V13L32 4Z"
-                stroke="#FACC15"
-                strokeWidth="3.5"
-                fill="rgba(250, 204, 21, 0.08)"
+            <span className="login-brand-crest-wrap">
+              <img
+                src="/geeta-logo.png"
+                alt="Geeta University Crest"
+                className="login-brand-crest-img"
               />
-              <path
-                d="M32 10L50 17V29.5C50 41.2 42 49.9 32 53C22 49.9 14 41.2 14 29.5V17L32 10Z"
-                stroke="#FACC15"
-                strokeWidth="1.75"
-                opacity="0.85"
-              />
-              <path
-                d="M32 17V44M23 24C25.5 22 29 22 32 24C35 22 38.5 22 41 24V38C38.5 36.4 35 36.4 32 38.2C29 36.4 25.5 36.4 23 38V24Z"
-                stroke="#FACC15"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M26 19L32 15L38 19"
-                stroke="#FACC15"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            </span>
 
             <div className="login-brand-title">
               <span className="login-brand-geeta">GEETA</span>
@@ -220,6 +193,19 @@ export const LoginPage = () => {
       <main className="login-form-panel">
         <div className="login-card">
           <div className="login-card-header">
+            <div className="gu-card-lockup" aria-label="Geeta University, Panipat, Delhi NCR, India">
+              <img
+                src="/geeta-logo.png"
+                alt="Geeta University Official Crest"
+                className="gu-card-lockup-shield"
+              />
+              <div className="gu-card-lockup-text">
+                <span className="gu-card-lockup-geeta">GEETA</span>
+                <span className="gu-card-lockup-uni">UNIVERSITY</span>
+                <span className="gu-card-lockup-meta">Panipat, Delhi NCR, INDIA</span>
+                <span className="gu-card-lockup-tagline">POWERING EDUCATION. EMPOWERING MINDS.</span>
+              </div>
+            </div>
             <h2 className="login-card-title">Welcome Back</h2>
             <p className="login-card-subtitle">
               Sign in to your Geeta University Discussion Forum
