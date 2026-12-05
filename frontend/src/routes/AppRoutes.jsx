@@ -19,6 +19,7 @@ import { SettingsPage } from '../pages/Settings';
 import { LoginPage } from '../pages/Auth/Login';
 import { RegisterPage } from '../pages/Auth/Register';
 import { VerifyEmailPage } from '../pages/Auth/VerifyEmail';
+import { LegalPage } from '../pages/Legal/LegalPage';
 
 // Helper wrappers to pass openCreatePost from MainLayout's Outlet context
 const HomeWrapper = () => {
@@ -43,6 +44,8 @@ export const AppRoutes = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/privacy" element={<LegalPage mode="privacy" />} />
+      <Route path="/terms" element={<LegalPage mode="terms" />} />
 
       {/* Main app layout routes */}
       <Route path="/" element={<MainLayout />}>
