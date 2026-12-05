@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../models/User.js';
 import {
+  ADMIN_EMAILS,
   EMAIL_VERIFICATION_REQUIRED,
   GOOGLE_ALLOWED_DOMAINS,
   GOOGLE_CLIENT_ID,
@@ -34,11 +35,14 @@ const publicUser = (user) => ({
   email: user.email,
   role: user.role,
   verified: EMAIL_VERIFICATION_REQUIRED ? Boolean(user.verified && user.emailVerifiedAt) : Boolean(user.verified),
+  isSuspended: Boolean(user.isSuspended),
   department: user.department,
   year: user.year,
   avatar: user.avatar,
   bio: user.bio,
 });
+
+const isBootstrapAdmin = (email) => ADMIN_EMAILS.includes(normalizeEmail(email));
 
 const sendVerificationForUser = async (user) => {
   const rawToken = createVerificationToken();
@@ -68,14 +72,16 @@ export const register = async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    const shouldBootstrapAdmin = isBootstrapAdmin(email);
     const user = await User.create({
       name,
       email,
       passwordHash,
-      role: 'student',
+      role: shouldBootstrapAdmin ? 'admin' : 'student',
       department: department || 'Computer Science & Engineering',
       year: year || '3rd Year',
-      verified: !EMAIL_VERIFICATION_REQUIRED,
+      verified: shouldBootstrapAdmin || !EMAIL_VERIFICATION_REQUIRED,
+      emailVerifiedAt: shouldBootstrapAdmin ? new Date() : null,
       avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
     });
 
@@ -116,6 +122,22 @@ export const login = async (req, res, next) => {
     const user = await User.findOne({ email, isDeleted: { $ne: true } }).select('+passwordHash');
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    }
+
+    if (user.isSuspended) {
+      return res.status(403).json({
+        success: false,
+        message: user.suspendedReason
+          ? `Your account has been suspended: ${user.suspendedReason}`
+          : 'Your account has been suspended by Platform Admin.',
+      });
+    }
+
+    if (isBootstrapAdmin(email) && user.role !== 'admin') {
+      user.role = 'admin';
+      user.verified = true;
+      user.emailVerifiedAt = user.emailVerifiedAt || new Date();
+      await user.save();
     }
 
     if (EMAIL_VERIFICATION_REQUIRED && (!user.verified || !user.emailVerifiedAt)) {
@@ -251,8 +273,20 @@ export const googleLogin = async (req, res, next) => {
           message: 'This account is no longer active.',
         });
       }
+      if (user.isSuspended) {
+        return res.status(403).json({
+          success: false,
+          message: user.suspendedReason
+            ? `Your account has been suspended: ${user.suspendedReason}`
+            : 'Your account has been suspended by Platform Admin.',
+        });
+      }
 
       let changed = false;
+      if (isBootstrapAdmin(email) && user.role !== 'admin') {
+        user.role = 'admin';
+        changed = true;
+      }
       if (!user.googleId && payload.sub) {
         user.googleId = payload.sub;
         changed = true;
@@ -281,7 +315,7 @@ export const googleLogin = async (req, res, next) => {
         name: displayName,
         email,
         googleId: payload.sub || null,
-        role: 'student',
+        role: isBootstrapAdmin(email) ? 'admin' : 'student',
         verified: true,
         emailVerifiedAt: new Date(),
         avatar:

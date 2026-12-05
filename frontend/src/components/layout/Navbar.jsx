@@ -351,6 +351,16 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
                       <User size={15} />
                       <span>My Profile</span>
                     </Link>
+                    {user.role === 'admin' && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setOpenMenu(null)}
+                        className="gu-dropdown-item gu-dropdown-item-accent"
+                      >
+                        <Shield size={15} />
+                        <span>Platform Admin Console</span>
+                      </Link>
+                    )}
                     <Link to="/settings?tab=account" onClick={() => setOpenMenu(null)} className="gu-dropdown-item">
                       <Settings size={15} />
                       <span>Account Settings</span>

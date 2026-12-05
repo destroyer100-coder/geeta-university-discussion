@@ -13,6 +13,8 @@ import {
   unmuteUser,
   getMyRestrictions,
   deleteMyAccount,
+  getMyAdminRequests,
+  createMyAdminRequest,
 } from '../controllers/userController.js';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
 import { uploadMiddleware } from '../middleware/upload.js';
@@ -23,6 +25,8 @@ const router = express.Router();
 router.get('/', optionalAuth, getUsers);
 router.get('/saved', authenticate, getSavedPosts);
 router.get('/me/restrictions', authenticate, getMyRestrictions);
+router.get('/me/admin-requests', authenticate, getMyAdminRequests);
+router.post('/me/admin-requests', authenticate, createMyAdminRequest);
 router.post('/follow', authenticate, toggleFollow);
 router.patch('/profile', authenticate, updateProfile);
 router.post('/avatar', authenticate, uploadLimiter, uploadMiddleware.single('avatar'), uploadAvatar);

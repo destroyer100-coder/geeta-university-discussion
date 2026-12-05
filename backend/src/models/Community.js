@@ -61,6 +61,8 @@ const communitySchema = new mongoose.Schema(
     maxPinnedPosts: { type: Number, default: 3 },
     memberCount: { type: Number, default: 0 },
     postCount: { type: Number, default: 0 },
+    isArchived: { type: Boolean, default: false },
+    archivedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

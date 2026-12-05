@@ -183,6 +183,9 @@ export const usersApi = {
   mute: (id) => request(`/users/${id}/mute`, { method: 'POST' }),
   unmute: (id) => request(`/users/${id}/mute`, { method: 'DELETE' }),
   getRestrictions: () => request('/users/me/restrictions'),
+  getAdminRequests: () => request('/users/me/admin-requests'),
+  submitAdminRequest: (payload) =>
+    request('/users/me/admin-requests', { method: 'POST', body: JSON.stringify(payload) }),
   deleteAccount: () => request('/users/me', { method: 'DELETE' }),
 };
 
@@ -191,4 +194,43 @@ export const reportsApi = {
   create: (payload) => request('/reports', { method: 'POST', body: JSON.stringify(payload) }),
   updateStatus: (id, status) =>
     request(`/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+};
+
+export const platformApi = {
+  getPublicConfig: () => request('/platform'),
+};
+
+export const adminApi = {
+  getOverview: () => request('/admin/overview'),
+  getUsers: (params = {}) => request(`/admin/users${buildQueryString(params)}`),
+  createUser: (payload) =>
+    request('/admin/users', { method: 'POST', body: JSON.stringify(payload) }),
+  updateUser: (id, payload) =>
+    request(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  getRequests: (params = {}) => request(`/admin/requests${buildQueryString(params)}`),
+  reviewRequest: (id, payload) =>
+    request(`/admin/requests/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  getCommunities: (params = {}) => request(`/admin/communities${buildQueryString(params)}`),
+  transferOwner: (id, newOwnerId) =>
+    request(`/admin/communities/${id}/owner`, {
+      method: 'PATCH',
+      body: JSON.stringify({ newOwnerId }),
+    }),
+  toggleCommunityArchive: (id) =>
+    request(`/admin/communities/${id}/archive`, { method: 'PATCH' }),
+  deleteCommunity: (id) => request(`/admin/communities/${id}`, { method: 'DELETE' }),
+  getPosts: (params = {}) => request(`/admin/posts${buildQueryString(params)}`),
+  moderatePost: (id, action) =>
+    request(`/admin/posts/${id}`, { method: 'PATCH', body: JSON.stringify({ action }) }),
+  getReports: (params = {}) => request(`/admin/reports${buildQueryString(params)}`),
+  resolveReport: (id, payload) =>
+    request(`/admin/reports/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  getEvents: () => request('/admin/events'),
+  deleteEvent: (id) => request(`/admin/events/${id}`, { method: 'DELETE' }),
+  broadcast: (payload) =>
+    request('/admin/broadcast', { method: 'POST', body: JSON.stringify(payload) }),
+  getAuditLogs: (params = {}) => request(`/admin/audit-logs${buildQueryString(params)}`),
+  getConfig: () => request('/admin/config'),
+  updateConfig: (payload) =>
+    request('/admin/config', { method: 'PATCH', body: JSON.stringify(payload) }),
 };

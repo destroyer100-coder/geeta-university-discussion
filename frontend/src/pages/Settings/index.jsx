@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { usersApi, communitiesApi, reportsApi } from '../../services/api';
+import { usersApi, communitiesApi, reportsApi, platformApi } from '../../services/api';
 import { readAndCompressAvatar } from '../../utils/imageUpload';
 import {
   DEFAULT_APPEARANCE,
@@ -110,6 +110,17 @@ export const SettingsPage = () => {
   const [loadingCommunities, setLoadingCommunities] = useState(false);
   const [reports, setReports] = useState([]);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [adminRequests, setAdminRequests] = useState([]);
+  const [reqType, setReqType] = useState('email_change');
+  const [reqValue, setReqValue] = useState('');
+  const [reqMessage, setReqMessage] = useState('');
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const [communityRules, setCommunityRules] = useState([
+    'Maintain respectful academic discourse across all departments and clubs.',
+    'Only attach approved study files (PDF, DOC, DOCX, ZIP up to 10 MB) or verified images.',
+    'Do not share copyrighted exam leaks, spam, or personal contact details publicly.',
+    'Community moderators and faculty heads enforce community-specific posting policies.',
+  ]);
 
   useEffect(() => {
     if (user) {
@@ -142,14 +153,55 @@ export const SettingsPage = () => {
     setLoadingReports(false);
   };
 
+  const loadAdminRequests = async () => {
+    if (!user) return;
+    try {
+      const res = await usersApi.getAdminRequests();
+      if (res?.success) setAdminRequests(res.data || []);
+    } catch {}
+  };
+
   useEffect(() => {
+    if (activeTab === 'account' && user) {
+      loadAdminRequests();
+    }
     if (activeTab === 'communities' || activeTab === 'moderation') {
       loadCommunities();
     }
     if (activeTab === 'moderation') {
       loadReports();
+      platformApi.getPublicConfig()
+        .then((res) => {
+          if (res?.success && Array.isArray(res.data?.communityRules) && res.data.communityRules.length) {
+            setCommunityRules(res.data.communityRules);
+          }
+        })
+        .catch(() => {});
     }
   }, [activeTab, user]);
+
+  const handleSubmitAdminRequest = async (e) => {
+    e.preventDefault();
+    setSubmittingRequest(true);
+    setAccountStatus(null);
+    try {
+      const res = await usersApi.submitAdminRequest({
+        type: reqType,
+        requestedValue: reqValue,
+        message: reqMessage,
+      });
+      if (res.success) {
+        setAccountStatus({ type: 'success', text: res.message || 'Request submitted to Platform Admin.' });
+        setReqValue('');
+        setReqMessage('');
+        loadAdminRequests();
+      }
+    } catch (err) {
+      setAccountStatus({ type: 'error', text: err.message || 'Could not submit request.' });
+    } finally {
+      setSubmittingRequest(false);
+    }
+  };
 
   const setTab = (tabId) => {
     setSearchParams({ tab: tabId });
@@ -675,6 +727,70 @@ export const SettingsPage = () => {
                     </div>
 
                     <div
+                      style={{
+                        padding: '16px',
+                        borderRadius: '14px',
+                        border: '1px solid var(--border-color)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: '4px' }}>
+                        Contact Platform Admin
+                      </div>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
+                        Need to update your locked email, request Faculty role verification, or get account help?
+                      </p>
+                      <form onSubmit={handleSubmitAdminRequest} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <select
+                          className="form-control"
+                          value={reqType}
+                          onChange={(e) => setReqType(e.target.value)}
+                        >
+                          <option value="email_change">Change University Email</option>
+                          <option value="role_upgrade">Request Faculty Role</option>
+                          <option value="password_reset">Password / Login Help</option>
+                          <option value="other">Other Account Request</option>
+                        </select>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder={
+                            reqType === 'email_change'
+                              ? 'New email (e.g. name@geetauniversity.edu.in)'
+                              : reqType === 'role_upgrade'
+                                ? 'faculty'
+                                : 'Subject / requested change (optional)'
+                          }
+                          value={reqValue}
+                          onChange={(e) => setReqValue(e.target.value)}
+                        />
+                        <textarea
+                          rows={2}
+                          className="form-control"
+                          placeholder="Reason or details for Platform Admin..."
+                          value={reqMessage}
+                          onChange={(e) => setReqMessage(e.target.value)}
+                        />
+                        <button type="submit" className="btn btn-primary btn-sm" disabled={submittingRequest} style={{ alignSelf: 'flex-start' }}>
+                          {submittingRequest ? 'Submitting...' : 'Submit Request to Admin'}
+                        </button>
+                      </form>
+
+                      {adminRequests.length > 0 && (
+                        <div style={{ marginTop: '12px', borderTop: '1px solid var(--border-color)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)' }}>Recent Requests</div>
+                          {adminRequests.slice(0, 3).map((item) => (
+                            <div key={item._id} style={{ fontSize: '0.78rem', display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
+                              <span>{item.type.replace('_', ' ')}{item.requestedValue ? ` (${item.requestedValue})` : ''}</span>
+                              <span className={`badge ${item.status === 'pending' ? 'badge-warning' : item.status === 'approved' ? 'badge-success' : 'badge-danger'}`} style={{ textTransform: 'capitalize' }}>
+                                {item.status}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div
                       className="gu-danger-box"
                       style={{
                         padding: '16px',
@@ -1086,10 +1202,9 @@ export const SettingsPage = () => {
                   Geeta University Community Rules
                 </h3>
                 <ul style={{ paddingLeft: '18px', fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-                  <li>Maintain respectful academic discourse across all departments and clubs.</li>
-                  <li>Only attach approved study files (PDF, DOC, DOCX, ZIP up to 10 MB) or verified images.</li>
-                  <li>Do not share copyrighted exam leaks, spam, or personal contact details publicly.</li>
-                  <li>Community moderators and faculty heads enforce community-specific posting policies.</li>
+                  {communityRules.map((rule, idx) => (
+                    <li key={idx}>{rule}</li>
+                  ))}
                 </ul>
               </div>
             </div>

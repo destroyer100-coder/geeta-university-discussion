@@ -13,6 +13,7 @@ import { Follow } from '../models/Follow.js';
 import { Block } from '../models/Block.js';
 import { Mute } from '../models/Mute.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { AdminRequest } from '../models/AdminRequest.js';
 import { permissionService } from '../services/permissionService.js';
 import { isValidSafeUrl } from '../utils/linkSafety.js';
 import { UPLOAD_DIR } from '../config/env.js';
@@ -793,6 +794,57 @@ export const getUsers = async (req, res, next) => {
         limit: pageSize,
         pages: Math.ceil(total / pageSize),
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMyAdminRequests = async (req, res, next) => {
+  try {
+    const list = await AdminRequest.find({ user: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean();
+    return res.json({ success: true, data: list });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createMyAdminRequest = async (req, res, next) => {
+  try {
+    const allowedTypes = ['email_change', 'role_upgrade', 'password_reset', 'other'];
+    const type = allowedTypes.includes(req.body?.type) ? req.body.type : 'other';
+    const requestedValue = String(req.body?.requestedValue || '').trim().slice(0, 254);
+    const message = String(req.body?.message || '').trim().slice(0, 1000);
+
+    if (type === 'email_change' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedValue)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a valid requested email address.',
+      });
+    }
+    if (!requestedValue && !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide details for your admin request.',
+      });
+    }
+
+    const requestDoc = await AdminRequest.create({
+      user: req.user._id,
+      contactEmail: req.user.email,
+      type,
+      requestedValue,
+      message,
+      status: 'pending',
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Request submitted to Platform Admin.',
+      data: requestDoc,
     });
   } catch (error) {
     next(error);

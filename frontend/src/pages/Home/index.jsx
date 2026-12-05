@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BarChart2, Clock, FileText, Flame, Image as ImageIcon, PenSquare, Star } from 'lucide-react';
 import { PostCard } from '../../components/post/PostCard';
-import { postsApi } from '../../services/api';
+import { postsApi, platformApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
 export const Home = ({ onOpenCreatePost }) => {
@@ -10,6 +10,17 @@ export const Home = ({ onOpenCreatePost }) => {
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('latest');
   const [selectedTag, setSelectedTag] = useState('');
+  const [banner, setBanner] = useState(null);
+
+  useEffect(() => {
+    platformApi.getPublicConfig()
+      .then((res) => {
+        if (res?.success && res.data?.announcementEnabled && res.data?.announcementText) {
+          setBanner(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const fetchPosts = async () => {
     setLoading(true);
@@ -72,6 +83,35 @@ export const Home = ({ onOpenCreatePost }) => {
           </p>
         </div>
       </div>
+
+      {banner && (
+        <div
+          className={`badge ${banner.announcementTone === 'warning' ? 'badge-warning' : banner.announcementTone === 'success' ? 'badge-success' : 'badge-campus'}`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '11px 16px',
+            borderRadius: '12px',
+            marginBottom: '14px',
+            fontSize: '0.84rem',
+          }}
+        >
+          <span>
+            {banner.announcementTitle ? <strong>{banner.announcementTitle}: </strong> : null}
+            {banner.announcementText}
+          </span>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            style={{ border: 'none', background: 'transparent', color: 'inherit', fontWeight: 800, cursor: 'pointer' }}
+            aria-label="Dismiss announcement"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Quick Post Trigger Bar (opens CreatePostModal on click) */}
       <div

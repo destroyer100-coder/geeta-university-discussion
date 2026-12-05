@@ -99,6 +99,18 @@ export const AUDIT_ACTIONS = {
   TRANSFER_OWNERSHIP: 'transfer_ownership',
   APPROVE_JOIN_REQUEST: 'approve_join_request',
   REJECT_JOIN_REQUEST: 'reject_join_request',
+  ADMIN_CREATE_USER: 'admin_create_user',
+  ADMIN_UPDATE_USER: 'admin_update_user',
+  SUSPEND_USER: 'suspend_user',
+  UNSUSPEND_USER: 'unsuspend_user',
+  RESTORE_USER: 'restore_user',
+  ARCHIVE_COMMUNITY: 'archive_community',
+  DELETE_COMMUNITY: 'delete_community',
+  DELETE_EVENT: 'delete_event',
+  RESOLVE_REPORT: 'resolve_report',
+  BROADCAST_NOTIFICATION: 'broadcast_notification',
+  REVIEW_ADMIN_REQUEST: 'review_admin_request',
+  UPDATE_PLATFORM_CONFIG: 'update_platform_config',
 };
 
 export const ERROR_CODES = {

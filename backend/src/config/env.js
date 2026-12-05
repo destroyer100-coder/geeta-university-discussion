@@ -152,3 +152,7 @@ export const GOOGLE_ALLOWED_DOMAINS = (
   .split(',')
   .map((value) => value.trim().toLowerCase().replace(/^@/, ''))
   .filter(Boolean);
+export const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || '')
+  .split(',')
+  .map((value) => value.trim().toLowerCase())
+  .filter(Boolean);

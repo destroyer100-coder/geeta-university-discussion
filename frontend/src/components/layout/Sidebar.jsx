@@ -10,6 +10,7 @@ import {
   MessagesSquare,
   Plus,
   Settings,
+  Shield,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -200,6 +201,18 @@ export const Sidebar = ({
                 </NavLink>
               );
             })}
+
+            {user?.role === 'admin' && (
+              <NavLink
+                to="/admin"
+                title={isCompact ? 'Admin Console' : undefined}
+                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+                onClick={closeMobileNav}
+              >
+                <Shield size={17} strokeWidth={2} />
+                {!isCompact && <span className="sidebar-link-label">Admin Console</span>}
+              </NavLink>
+            )}
           </div>
 
           {/* My Communities */}

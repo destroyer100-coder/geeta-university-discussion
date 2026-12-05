@@ -20,6 +20,7 @@ import { LoginPage } from '../pages/Auth/Login';
 import { RegisterPage } from '../pages/Auth/Register';
 import { VerifyEmailPage } from '../pages/Auth/VerifyEmail';
 import { LegalPage } from '../pages/Legal/LegalPage';
+import { AdminPage } from '../pages/Admin';
 
 // Helper wrappers to pass openCreatePost from MainLayout's Outlet context
 const HomeWrapper = () => {
@@ -69,6 +70,7 @@ export const AppRoutes = () => {
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="search" element={<SearchPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="admin" element={<AdminPage />} />
       </Route>
     </Routes>
   );

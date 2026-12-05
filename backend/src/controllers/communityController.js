@@ -192,6 +192,7 @@ export const getCommunities = async (req, res, next) => {
     }
 
     const communities = await Community.find({
+      isArchived: { $ne: true },
       ...query,
       ...visibilityFilter,
     })
