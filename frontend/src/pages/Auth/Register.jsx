@@ -77,7 +77,7 @@ export const RegisterPage = () => {
             <input
               type="email"
               className="form-control"
-              placeholder="e.g. priyanshu@geeta.edu.in"
+              placeholder="e.g. priyanshu@geetauniversity.edu.in"
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               required
@@ -105,6 +105,7 @@ export const RegisterPage = () => {
             >
               <option value="Computer Science & Engineering">Computer Science & Engineering</option>
               <option value="Information Technology">Information Technology</option>
+              <option value="Electronics & Communication">Electronics & Communication</option>
               <option value="Mechanical Engineering">Mechanical Engineering</option>
               <option value="Management & Commerce">Management & Commerce</option>
               <option value="Pharmacy & Health Sciences">Pharmacy & Health Sciences</option>
@@ -112,7 +113,7 @@ export const RegisterPage = () => {
           </div>
 
           <div className="form-group" style={{ marginBottom: '20px' }}>
-            <label className="form-label">Year</label>
+            <label className="form-label">Academic Year / Role</label>
             <select
               className="form-control"
               value={formData.year}
@@ -122,6 +123,10 @@ export const RegisterPage = () => {
               <option value="2nd Year">2nd Year</option>
               <option value="3rd Year">3rd Year</option>
               <option value="4th Year">4th Year</option>
+              <option value="Postgraduate / Research">Postgraduate / Research</option>
+              <option value="Faculty">Faculty / Staff</option>
+              <option value="Alumni">Alumni</option>
+              <option value="Not a Student">Not a Student (General Member)</option>
             </select>
           </div>
 
@@ -131,7 +136,7 @@ export const RegisterPage = () => {
         </form>
 
         <div style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem' }}>
-          Already registered? <Link to="/login" style={{ color: 'var(--primary)', fontWeight: 600 }}>Sign In</Link>
+          Already registered? <Link to="/login" style={{ color: 'var(--primary-text, var(--primary))', fontWeight: 600 }}>Sign In</Link>
         </div>
       </div>
     </div>

@@ -38,7 +38,16 @@ const DEPARTMENTS = [
   'Pharmacy & Health Sciences',
 ];
 
-const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Faculty'];
+const YEARS = [
+  '1st Year',
+  '2nd Year',
+  '3rd Year',
+  '4th Year',
+  'Postgraduate / Research',
+  'Faculty',
+  'Alumni',
+  'Not a Student',
+];
 
 const TABS = [
   { id: 'account', label: 'Account Settings', icon: User },
