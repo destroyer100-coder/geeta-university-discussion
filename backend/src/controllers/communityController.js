@@ -400,8 +400,23 @@ export const updateCommunitySettings = async (req, res, next) => {
       community.maxPinnedPosts = Math.max(1, Math.min(10, Number(maxPinnedPosts)));
     }
     if (rules !== undefined) {
+      if (!Array.isArray(rules)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Community rules must be an array.',
+          error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid rules format.' },
+        });
+      }
+      const sanitizedRules = rules
+        .slice(0, 20)
+        .map((rule) => ({
+          title: typeof rule?.title === 'string' ? rule.title.trim().slice(0, 120) : '',
+          description:
+            typeof rule?.description === 'string' ? rule.description.trim().slice(0, 500) : '',
+        }))
+        .filter((rule) => rule.title.length > 0);
       auditChanges.rulesUpdated = true;
-      community.rules = rules;
+      community.rules = sanitizedRules;
     }
 
     if (permissions) {

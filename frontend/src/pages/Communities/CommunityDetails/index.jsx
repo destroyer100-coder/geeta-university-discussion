@@ -22,6 +22,12 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Rules editor state (Community Head / Platform Admin only)
+  const [isEditingRules, setIsEditingRules] = useState(false);
+  const [rulesDraft, setRulesDraft] = useState([]);
+  const [savingRules, setSavingRules] = useState(false);
+  const [rulesMessage, setRulesMessage] = useState(null);
+
   // Settings form state (Point 8)
   const [settingsPolicy, setSettingsPolicy] = useState({
     name: '',
@@ -202,6 +208,55 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     }
   };
 
+  const DEFAULT_COMMUNITY_RULES = [
+    {
+      title: 'Be Respectful & Academic',
+      description: 'Keep discussions constructive, respectful, and relevant to Geeta University students and faculty.',
+    },
+    {
+      title: 'Stay On Topic',
+      description: 'Post questions, notes, and announcements that align with this community’s focus.',
+    },
+    {
+      title: 'Approved Study Attachments Only',
+      description: 'Attach only PDF, DOC, DOCX, ZIP files or images up to 10 MB; avoid spam or unverified links.',
+    },
+  ];
+
+  const startEditingRules = () => {
+    const existing = Array.isArray(community?.rules) && community.rules.length > 0
+      ? community.rules.map((r) => ({ title: r.title || '', description: r.description || '' }))
+      : DEFAULT_COMMUNITY_RULES.map((r) => ({ ...r }));
+    setRulesDraft(existing);
+    setRulesMessage(null);
+    setIsEditingRules(true);
+  };
+
+  const handleSaveRules = async (e) => {
+    e.preventDefault();
+    const cleaned = rulesDraft
+      .map((r) => ({ title: r.title.trim(), description: r.description.trim() }))
+      .filter((r) => r.title.length > 0);
+    if (cleaned.length === 0) {
+      setRulesMessage({ type: 'error', text: 'Add at least one rule with a title before saving.' });
+      return;
+    }
+    setSavingRules(true);
+    setRulesMessage(null);
+    try {
+      const res = await communitiesApi.updateSettings(community._id, { rules: cleaned });
+      if (res.success) {
+        setIsEditingRules(false);
+        setRulesMessage({ type: 'success', text: 'Community guidelines updated successfully.' });
+        loadCommunityData();
+      }
+    } catch (err) {
+      setRulesMessage({ type: 'error', text: err.message || 'Failed to update guidelines.' });
+    } finally {
+      setSavingRules(false);
+    }
+  };
+
   const handleSaveSettings = async (e) => {
     e.preventDefault();
     try {
@@ -249,7 +304,12 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
     );
   }
 
-  const isOwner = user && community.owner?._id === user._id;
+  const isOwner = Boolean(
+    user &&
+      community.owner &&
+      String(community.owner?._id || community.owner) === String(user._id)
+  );
+  const canEditRules = Boolean(isOwner || user?.role === 'admin');
   // Server-authoritative identity + granular delegated permissions for this community
   const isMod = Boolean(community.canModerate);
   const modPerms = community.moderationPermissions || {};
@@ -698,24 +758,219 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
         </div>
       )}
 
-      {/* TAB 2: RULES */}
+      {/* TAB 2: RULES & POLICY */}
       {activeTab === 'rules' && (
-        <div className="card" style={{ padding: '24px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, marginBottom: '16px' }}>
-            Official Community Guidelines
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {community.rules?.map((rule, idx) => (
-              <div key={idx} style={{ padding: '12px', background: 'var(--bg-muted)', borderRadius: 'var(--radius-md)' }}>
-                <strong style={{ fontSize: '0.9rem', color: 'var(--primary)' }}>
-                  {idx + 1}. {rule.title}
-                </strong>
-                <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                  {rule.description}
+        <div className="gu-split-grid">
+          <div className="card" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+              <div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800 }}>
+                  Official Community Guidelines
+                </h3>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  Guidelines and posting standards for {community.name}.
                 </p>
               </div>
-            ))}
+
+              {canEditRules && !isEditingRules && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={startEditingRules}
+                >
+                  ✏️ Edit Guidelines
+                </button>
+              )}
+            </div>
+
+            {rulesMessage && (
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  marginBottom: '14px',
+                  fontSize: '0.84rem',
+                  background: rulesMessage.type === 'success' ? 'var(--primary-light)' : '#fef2f2',
+                  border: `1px solid ${rulesMessage.type === 'success' ? 'var(--primary-border)' : '#fecaca'}`,
+                  color: rulesMessage.type === 'success' ? 'var(--primary-text, var(--primary))' : '#b91c1c',
+                }}
+              >
+                {rulesMessage.text}
+              </div>
+            )}
+
+            {isEditingRules && canEditRules ? (
+              <form onSubmit={handleSaveRules} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {rulesDraft.map((rule, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      padding: '14px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-muted)',
+                      border: '1px solid var(--border-color)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                      <strong style={{ fontSize: '0.82rem', color: 'var(--primary-text, var(--primary))' }}>
+                        Rule #{idx + 1}
+                      </strong>
+                      {rulesDraft.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ padding: '3px 8px', fontSize: '0.74rem', color: '#ef4444', borderColor: '#fca5a5' }}
+                          onClick={() => setRulesDraft(rulesDraft.filter((_, i) => i !== idx))}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Rule title (e.g. Stay On Topic)"
+                      maxLength={120}
+                      value={rule.title}
+                      onChange={(e) => {
+                        const next = [...rulesDraft];
+                        next[idx] = { ...next[idx], title: e.target.value };
+                        setRulesDraft(next);
+                      }}
+                      required
+                    />
+                    <textarea
+                      rows={2}
+                      className="form-control"
+                      placeholder="Rule description..."
+                      maxLength={500}
+                      value={rule.description}
+                      onChange={(e) => {
+                        const next = [...rulesDraft];
+                        next[idx] = { ...next[idx], description: e.target.value };
+                        setRulesDraft(next);
+                      }}
+                    />
+                  </div>
+                ))}
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginTop: '6px' }}>
+                  {rulesDraft.length < 20 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setRulesDraft([...rulesDraft, { title: '', description: '' }])}
+                    >
+                      + Add Rule
+                    </button>
+                  )}
+
+                  <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => setIsEditingRules(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={savingRules}
+                    >
+                      {savingRules ? 'Saving...' : 'Save Guidelines'}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <>
+                {(!community.rules || community.rules.length === 0) && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      background: 'var(--primary-light)',
+                      border: '1px solid var(--primary-border)',
+                      color: 'var(--primary-text, var(--primary))',
+                      fontSize: '0.82rem',
+                      marginBottom: '14px',
+                    }}
+                  >
+                    Default Geeta University community guidelines are shown below.
+                    {canEditRules && ' Click "Edit Guidelines" to customize rules for your community.'}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {(community.rules && community.rules.length > 0 ? community.rules : DEFAULT_COMMUNITY_RULES).map((rule, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '14px 16px',
+                        background: 'var(--bg-muted)',
+                        border: '1px solid var(--border-color)',
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <strong style={{ fontSize: '0.92rem', color: 'var(--primary-text, var(--primary))' }}>
+                        {idx + 1}. {rule.title}
+                      </strong>
+                      {rule.description && (
+                        <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.5 }}>
+                          {rule.description}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
+
+          {/* Read-Only Enforced Policy Details */}
+          <aside className="gu-side-stack">
+            <div className="card">
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Icon name="shieldCheck" size={18} color="var(--primary-text, var(--primary))" />
+                <span>Policy Details</span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.83rem' }}>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Visibility</span>
+                  <strong>
+                    {community.permissions?.visibility === 'PUBLIC'
+                      ? 'Public (Anyone can view)'
+                      : 'Private (Members Only)'}
+                  </strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Posting Policy</span>
+                  <strong>{community.permissions?.postPolicy || 'MEMBERS'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Comment Policy</span>
+                  <strong>{community.permissions?.commentPolicy || 'EVERYONE'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Share Policy</span>
+                  <strong>{community.permissions?.sharePolicy || 'EVERYONE'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Post Approval</span>
+                  <strong>{community.permissions?.requirePostApproval ? 'Moderator Approval Required' : 'Direct Publish'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)', display: 'block' }}>Anonymous Posting</span>
+                  <strong>{community.permissions?.allowAnonymousPosts !== false ? 'Allowed' : 'Disabled'}</strong>
+                </div>
+              </div>
+            </div>
+          </aside>
         </div>
       )}
 
