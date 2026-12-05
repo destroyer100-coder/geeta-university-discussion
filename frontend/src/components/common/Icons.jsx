@@ -116,6 +116,18 @@ export const Icon = ({ name, size = 18, className = '', color = 'currentColor', 
     menu: (
       <path d="M4 6h16M4 12h16M4 18h16" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     ),
+    trendingUp: (
+      <path d="M23 6l-9.5 9.5-5-5L1 18M17 6h6v6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    ),
+    clock: (
+      <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    ),
+    palette: (
+      <path d="M12 2a10 10 0 00-1 19.95 1.5 1.5 0 001.65-1.5v-1a1.5 1.5 0 011.5-1.5h1.85a4 4 0 004-4A9.99 9.99 0 0012 2z" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    ),
+    logOut: (
+      <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    ),
   };
 
   return (

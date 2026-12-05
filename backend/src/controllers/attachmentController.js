@@ -125,9 +125,7 @@ export const uploadFiles = async (req, res, next) => {
     }
 
     const uploaded = req.files.map((file) => {
-      let type = 'file';
-      if (file.mimetype.startsWith('image/')) type = 'image';
-      else if (file.mimetype.startsWith('video/')) type = 'video';
+      const type = file.mimetype.startsWith('image/') ? 'image' : 'file';
 
       return {
         originalName: file.originalname,
@@ -155,9 +153,6 @@ export const uploadFiles = async (req, res, next) => {
 // Derive response content types from a server-controlled extension allowlist;
 // never trust a MIME type persisted from client-supplied attachment metadata.
 const MIME_MAP = {
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.mov': 'video/quicktime',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.png': 'image/png',
@@ -165,14 +160,8 @@ const MIME_MAP = {
   '.webp': 'image/webp',
   '.pdf': 'application/pdf',
   '.zip': 'application/zip',
-  '.txt': 'text/plain; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
   '.doc': 'application/msword',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
 // Serve / stream uploaded files with Parent-Resource Authorization Check & HTTP Range Streaming (Points 15, 22)

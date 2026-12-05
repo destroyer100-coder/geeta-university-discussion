@@ -1,37 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon } from '../common/Icons';
-import { eventsApi, postsApi } from '../../services/api';
+import { Calendar, ChevronRight, Megaphone, MessageSquare, Search, UserPlus, Zap } from 'lucide-react';
+import { eventsApi } from '../../services/api';
 
 export const Rightbar = () => {
   const [events, setEvents] = useState([]);
-  const [trendingPosts, setTrendingPosts] = useState([]);
 
   useEffect(() => {
-    eventsApi.getAll().then((res) => {
-      if (res.success && res.data) {
-        setEvents(res.data.slice(0, 3));
-      }
-    }).catch(() => {});
-
-    postsApi.getAll({ sort: 'trending', limit: 4 }).then((res) => {
-      if (res.success && res.data) {
-        setTrendingPosts(res.data.slice(0, 4));
-      }
-    }).catch(() => {});
+    eventsApi
+      .getAll()
+      .then((res) => {
+        if (res.success && res.data) {
+          setEvents(res.data.slice(0, 3));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   return (
     <aside className="right-sidebar">
-      {/* Upcoming Events (Visual Reference 1) */}
-      <div className="card" style={{ marginBottom: '18px' }}>
+      {/* Upcoming Events (PDF Page 5) */}
+      <div className="card">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
           <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Icon name="calendar" size={16} color="var(--primary)" />
+            <Calendar size={16} color="var(--primary)" />
             <span>Upcoming Events</span>
           </div>
           <Link to="/events" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)' }}>
-            View All
+            View All →
           </Link>
         </div>
 
@@ -43,12 +39,23 @@ export const Rightbar = () => {
               const month = d.toLocaleString('en-US', { month: 'short' });
 
               return (
-                <div key={ev._id || idx} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Link
+                  key={ev._id || idx}
+                  to="/events"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '10px',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    padding: '4px 0',
+                  }}
+                >
                   <div
                     style={{
                       background: 'var(--primary-light)',
-                      border: '1px solid #bfdbfe',
-                      borderRadius: 'var(--radius-md)',
+                      border: '1px solid var(--primary-border)',
+                      borderRadius: '10px',
                       width: '44px',
                       height: '44px',
                       display: 'flex',
@@ -58,22 +65,23 @@ export const Rightbar = () => {
                       flexShrink: 0,
                     }}
                   >
-                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--primary)', lineHeight: 1 }}>
-                      {day}
-                    </span>
-                    <span style={{ fontSize: '0.625rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: '0.62rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase' }}>
                       {month}
                     </span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>
+                      {day}
+                    </span>
                   </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {ev.title}
                     </div>
-                    <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                       {ev.venue || 'Geeta Campus'} • {ev.time || '10:00 AM'}
                     </div>
                   </div>
-                </div>
+                  <ChevronRight size={15} color="var(--text-light)" style={{ flexShrink: 0 }} />
+                </Link>
               );
             })
           ) : (
@@ -82,89 +90,66 @@ export const Rightbar = () => {
         </div>
       </div>
 
-      {/* Trending Discussions (Visual Reference 1) */}
-      <div className="card" style={{ marginBottom: '18px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Icon name="trendingUp" size={16} color="#f59e0b" />
-            <span>Trending Discussions</span>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Week</span>
+      {/* Quick Actions (PDF Page 5 — real routes only, no Resource Library) */}
+      <div className="card">
+        <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <Zap size={16} color="#d97706" />
+          <span>Quick Actions</span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {trendingPosts && trendingPosts.length > 0 ? (
-            trendingPosts.map((item, i) => (
-              <Link
-                key={item._id}
-                to={`/discussions/${item._id}`}
-                style={{
-                  display: 'flex',
-                  gap: '10px',
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  padding: '4px 6px',
-                  borderRadius: 'var(--radius-sm)',
-                  transition: 'background 0.2s',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-muted)')}
-                onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-              >
-                <span style={{ fontWeight: 800, color: 'var(--primary)', fontSize: '0.95rem' }}>{i + 1}</span>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.825rem', fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.3 }}>
-                    {item.title}
-                  </div>
-                  <div style={{ fontSize: '0.725rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    {item.commentsCount || 0} comments • {item.viewsCount || 0} views
-                  </div>
-                </div>
-              </Link>
-            ))
-          ) : (
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              No trending discussions are available yet.
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Top Contributors (Visual Reference 1) */}
-      <div className="card" style={{ marginBottom: '18px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-            Top Contributors
-          </div>
-          <Link to="/people" style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)' }}>
-            View All
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+          <Link
+            to="/communities/create"
+            className="btn btn-secondary btn-sm"
+            style={{ flexDirection: 'column', padding: '12px 8px', height: 'auto', textAlign: 'center', gap: '6px' }}
+          >
+            <UserPlus size={16} color="var(--primary)" />
+            <span style={{ fontSize: '0.74rem' }}>Create a Community</span>
+          </Link>
+          <Link
+            to="/people"
+            className="btn btn-secondary btn-sm"
+            style={{ flexDirection: 'column', padding: '12px 8px', height: 'auto', textAlign: 'center', gap: '6px' }}
+          >
+            <Search size={16} color="var(--primary)" />
+            <span style={{ fontSize: '0.74rem' }}>Find People</span>
+          </Link>
+          <Link
+            to="/events"
+            className="btn btn-secondary btn-sm"
+            style={{ flexDirection: 'column', padding: '12px 8px', height: 'auto', textAlign: 'center', gap: '6px' }}
+          >
+            <Calendar size={16} color="var(--primary)" />
+            <span style={{ fontSize: '0.74rem' }}>Campus Events</span>
+          </Link>
+          <Link
+            to="/my-discussions"
+            className="btn btn-secondary btn-sm"
+            style={{ flexDirection: 'column', padding: '12px 8px', height: 'auto', textAlign: 'center', gap: '6px' }}
+          >
+            <MessageSquare size={16} color="var(--primary)" />
+            <span style={{ fontSize: '0.74rem' }}>My Discussions</span>
           </Link>
         </div>
-
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          Live contributor rankings are not available yet.
-        </div>
       </div>
 
-      {/* Verified University Community Box (Reference 1) */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #1e3a8a 0%, #172554 100%)',
-          color: '#ffffff',
-          borderRadius: 'var(--radius-lg)',
-          padding: '16px',
-          border: '1px solid #3b82f6',
-        }}
-      >
+      {/* Campus Announcements (PDF Page 5) */}
+      <div className="card gu-announcements-card">
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-          <Icon name="shieldCheck" size={18} color="#f59e0b" />
-          <span style={{ fontSize: '0.875rem', fontWeight: 800 }}>University Email Verification</span>
+          <Megaphone size={17} color="#f59e0b" />
+          <span style={{ fontSize: '0.94rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            Campus Announcements
+          </span>
         </div>
-        <div style={{ fontSize: '0.75rem', color: '#cbd5e1', lineHeight: 1.5, marginBottom: '12px' }}>
-          Actual university email verification is required before production launch. Community-specific posting and visibility rules apply separately.
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span className="badge badge-success" style={{ fontSize: '0.7rem', padding: '3px 8px' }}>Production requirement</span>
-        </div>
+        <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', lineHeight: 1.45, marginBottom: '12px' }}>
+          Stay updated with the latest university notices, announcements, and opportunities.
+        </p>
+        <Link
+          to="/explore?type=announcement"
+          className="btn btn-sm gu-announcements-btn"
+        >
+          View Announcements →
+        </Link>
       </div>
     </aside>
   );

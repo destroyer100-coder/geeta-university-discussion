@@ -53,9 +53,18 @@ export const MainLayout = () => {
     }
   };
 
+  // Global Home Rightbar appears only on Home, Search, and DiscussionDetails;
+  // all other PDF pages render their own page-specific right sidebar.
   const hideRightbar =
+    location.pathname.startsWith('/communities') ||
+    location.pathname.startsWith('/events') ||
+    location.pathname.startsWith('/explore') ||
+    location.pathname.startsWith('/people') ||
+    location.pathname.startsWith('/saved') ||
+    location.pathname.startsWith('/my-discussions') ||
+    location.pathname.startsWith('/notifications') ||
     location.pathname.startsWith('/profile') ||
-    location.pathname.startsWith('/messages');
+    location.pathname.startsWith('/settings');
 
   const layoutClassName = `main-layout${
     isSidebarCollapsed ? ' is-collapsed' : ''

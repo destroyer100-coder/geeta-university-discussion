@@ -29,34 +29,18 @@ const MAX_POST_PAGE_SIZE = 100;
 const MAX_POST_SEARCH_LENGTH = 120;
 const ATTACHMENT_NAME_PATTERN = /^u-([a-f0-9]{24})-([a-f0-9]{32})(\.[a-z0-9]{1,10})$/i;
 
+const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
 const UPLOAD_FILE_SPECS = {
   '.jpg': { type: 'image', mimeType: 'image/jpeg', directory: 'images' },
   '.jpeg': { type: 'image', mimeType: 'image/jpeg', directory: 'images' },
   '.png': { type: 'image', mimeType: 'image/png', directory: 'images' },
   '.gif': { type: 'image', mimeType: 'image/gif', directory: 'images' },
   '.webp': { type: 'image', mimeType: 'image/webp', directory: 'images' },
-  '.mp4': { type: 'video', mimeType: 'video/mp4', directory: 'videos' },
-  '.webm': { type: 'video', mimeType: 'video/webm', directory: 'videos' },
-  '.mov': { type: 'video', mimeType: 'video/quicktime', directory: 'videos' },
   '.pdf': { type: 'file', mimeType: 'application/pdf', directory: 'files' },
-  '.txt': { type: 'file', mimeType: 'text/plain', directory: 'files' },
-  '.csv': { type: 'file', mimeType: 'text/csv', directory: 'files' },
   '.doc': { type: 'file', mimeType: 'application/msword', directory: 'files' },
   '.docx': {
     type: 'file',
     mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    directory: 'files',
-  },
-  '.xls': { type: 'file', mimeType: 'application/vnd.ms-excel', directory: 'files' },
-  '.xlsx': {
-    type: 'file',
-    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    directory: 'files',
-  },
-  '.ppt': { type: 'file', mimeType: 'application/vnd.ms-powerpoint', directory: 'files' },
-  '.pptx': {
-    type: 'file',
-    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     directory: 'files',
   },
   '.zip': { type: 'file', mimeType: 'application/zip', directory: 'files' },
@@ -926,6 +910,17 @@ export const createPost = async (req, res, next) => {
           error: {
             code: ERROR_CODES.VALIDATION_ERROR,
             message: 'Attachment is not a regular file.',
+          },
+        });
+      }
+
+      if (fileStats.size > MAX_ATTACHMENT_SIZE_BYTES) {
+        return res.status(400).json({
+          success: false,
+          message: 'Attachment exceeds the 10 MB maximum file size limit.',
+          error: {
+            code: ERROR_CODES.VALIDATION_ERROR,
+            message: 'Attachment exceeds 10 MB limit.',
           },
         });
       }

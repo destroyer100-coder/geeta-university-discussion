@@ -145,7 +145,7 @@ export const uploadsApi = {
 };
 
 export const eventsApi = {
-  getAll: () => request('/events'),
+  getAll: (params = {}) => request(`/events${buildQueryString({ upcoming: 'all', ...params })}`),
   create: (payload) => request('/events', { method: 'POST', body: JSON.stringify(payload) }),
   rsvp: (id) => request(`/events/${id}/rsvp`, { method: 'POST' }),
 };
@@ -158,15 +158,6 @@ export const notificationsApi = {
 
 export const searchApi = {
   search: (query) => request(`/search?q=${encodeURIComponent(query)}`),
-};
-
-export const messagesApi = {
-  getConversations: () => request('/messages/conversations'),
-  getWithUser: (userId) => request(`/messages/with/${userId}`),
-  sendMessage: (payload) =>
-    request('/messages', { method: 'POST', body: JSON.stringify(payload) }),
-  deleteForMe: (id) => request(`/messages/${id}/me`, { method: 'DELETE' }),
-  deleteForEveryone: (id) => request(`/messages/${id}/everyone`, { method: 'DELETE' }),
 };
 
 export const usersApi = {
@@ -186,4 +177,11 @@ export const usersApi = {
   unmute: (id) => request(`/users/${id}/mute`, { method: 'DELETE' }),
   getRestrictions: () => request('/users/me/restrictions'),
   deleteAccount: () => request('/users/me', { method: 'DELETE' }),
+};
+
+export const reportsApi = {
+  getAll: () => request('/reports'),
+  create: (payload) => request('/reports', { method: 'POST', body: JSON.stringify(payload) }),
+  updateStatus: (id, status) =>
+    request(`/reports/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 };

@@ -4,14 +4,20 @@ export const errorHandler = (err, req, res, next) => {
   const requestId = req.id || 'unknown';
 
   // Sanitize error logging: never log passwords, tokens, or private secrets
-  const sanitizedMessage = err.message || 'Internal Server Error';
+  const sanitizedMessage =
+    err.code === 'LIMIT_FILE_SIZE'
+      ? 'File size exceeds the 10 MB maximum limit.'
+      : err.message || 'Internal Server Error';
   console.error(`[Error] [Request ${requestId}] ${req.method} ${req.originalUrl}:`, sanitizedMessage);
 
   if (process.env.NODE_ENV !== 'production' && err.stack) {
     console.error(err.stack);
   }
 
-  const statusCode = err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
+  const statusCode =
+    err.name === 'MulterError'
+      ? 400
+      : err.statusCode || (res.statusCode >= 400 ? res.statusCode : 500);
 
   let errorCode = ERROR_CODES.SERVER_ERROR;
   if (statusCode === 401) errorCode = ERROR_CODES.UNAUTHORIZED;

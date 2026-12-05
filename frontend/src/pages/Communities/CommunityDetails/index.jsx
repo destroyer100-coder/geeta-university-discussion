@@ -16,6 +16,8 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
   const [auditLogs, setAuditLogs] = useState([]);
   const [joinRequests, setJoinRequests] = useState([]);
   const [activeTab, setActiveTab] = useState('discussions'); // 'discussions' | 'rules' | 'members' | 'settings' | 'requests' | 'audit'
+  const [postFilter, setPostFilter] = useState('all'); // 'all' | 'trending' | 'question' | 'announcement'
+  const [postSearch, setPostSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
@@ -277,9 +279,8 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
           style={{
             height: '160px',
             background: `url(${
-              community.banner ||
-              'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1200'
-            }) center/cover no-repeat`,
+              community.banner || '/campus-hero.jpg'
+            }) center 42% / cover no-repeat`,
             position: 'relative',
           }}
         />
@@ -447,7 +448,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
 
       {/* TAB 1: DISCUSSIONS */}
       {activeTab === 'discussions' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: '20px' }}>
+        <div className="gu-split-grid">
           <div>
             {!canPost && (
               <div
@@ -476,34 +477,152 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
               </div>
             )}
 
-            {posts.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
-                <p style={{ color: 'var(--text-muted)' }}>No discussions in this community yet.</p>
-                {canPost && onOpenCreatePostWithCommunity && (
+            {/* Filter Pills & Community Post Search */}
+            <div className="card" style={{ padding: '12px 14px', marginBottom: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+              <div className="gu-pill-tabs" style={{ marginBottom: 0 }}>
+                {[
+                  { id: 'all', label: 'All Posts' },
+                  { id: 'trending', label: 'Trending' },
+                  { id: 'question', label: 'Questions' },
+                  { id: 'announcement', label: 'Announcements' },
+                ].map((f) => (
                   <button
-                    className="btn btn-primary"
-                    style={{ marginTop: '12px' }}
-                    onClick={() => onOpenCreatePostWithCommunity(community._id)}
+                    key={f.id}
+                    type="button"
+                    className={`gu-pill-tab ${postFilter === f.id ? 'active' : ''}`}
+                    onClick={() => setPostFilter(f.id)}
+                    style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                   >
-                    Start First Discussion
+                    {f.label}
                   </button>
-                )}
+                ))}
               </div>
-            ) : (
-              posts.map((p) => (
-                <PostCard
-                  key={p._id}
-                  post={p}
-                  modPermissions={modPerms}
-                  onPostUpdated={loadCommunityData}
-                />
-              ))
-            )}
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search in this community..."
+                value={postSearch}
+                onChange={(e) => setPostSearch(e.target.value)}
+                style={{ width: 'auto', minWidth: '200px', height: '34px', fontSize: '0.82rem' }}
+              />
+            </div>
+
+            {(() => {
+              const q = postSearch.trim().toLowerCase();
+              let displayedPosts = posts.filter((p) => {
+                const matchesSearch =
+                  !q ||
+                  (p.title || '').toLowerCase().includes(q) ||
+                  (p.body || '').toLowerCase().includes(q);
+                const matchesType =
+                  postFilter === 'all' ||
+                  postFilter === 'trending' ||
+                  (postFilter === 'question' && (p.type === 'question' || p.isQuestion)) ||
+                  (postFilter === 'announcement' && p.type === 'announcement');
+                return matchesSearch && matchesType;
+              });
+              if (postFilter === 'trending') {
+                displayedPosts = [...displayedPosts].sort(
+                  (a, b) => (b.likesCount || 0) + (b.commentsCount || 0) - ((a.likesCount || 0) + (a.commentsCount || 0))
+                );
+              }
+              return displayedPosts.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', padding: '40px' }}>
+                  <p style={{ color: 'var(--text-muted)' }}>No discussions in this community match your filter.</p>
+                  {canPost && onOpenCreatePostWithCommunity && (
+                    <button
+                      className="btn btn-primary"
+                      style={{ marginTop: '12px' }}
+                      onClick={() => onOpenCreatePostWithCommunity(community._id)}
+                    >
+                      Start First Discussion
+                    </button>
+                  )}
+                </div>
+              ) : (
+                displayedPosts.map((p) => (
+                  <PostCard
+                    key={p._id}
+                    post={p}
+                    modPermissions={modPerms}
+                    onPostUpdated={loadCommunityData}
+                  />
+                ))
+              );
+            })()}
           </div>
 
-          {/* Right Panel: Community Rules & Permissions */}
-          <div>
-            <div className="card" style={{ marginBottom: '16px' }}>
+          {/* Right Panel: PDF Page 2 Community Right Sidebar */}
+          <aside className="gu-side-stack">
+            {canPost && onOpenCreatePostWithCommunity && (
+              <button
+                type="button"
+                className="gu-side-cta-btn"
+                onClick={() => onOpenCreatePostWithCommunity(community._id)}
+              >
+                <span>+ Create Discussion</span>
+              </button>
+            )}
+
+            {/* Quick Section Links */}
+            <div className="card" style={{ padding: '10px' }}>
+              <button
+                type="button"
+                className="gu-side-row-link"
+                onClick={() => setActiveTab('members')}
+              >
+                <span>👥 Members ({community.memberCount || 0})</span>
+                <span>›</span>
+              </button>
+              <button
+                type="button"
+                className="gu-side-row-link"
+                onClick={() => setActiveTab('rules')}
+              >
+                <span>📜 Community Rules</span>
+                <span>›</span>
+              </button>
+              {canManageSettings && (
+                <button
+                  type="button"
+                  className="gu-side-row-link"
+                  onClick={() => setActiveTab('settings')}
+                >
+                  <span>⚙️ Settings & Permissions</span>
+                  <span>›</span>
+                </button>
+              )}
+            </div>
+
+            {/* Quick Stats */}
+            <div className="card">
+              <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: '10px' }}>
+                Quick Stats
+              </div>
+              <div className="gu-stats-grid-2x2">
+                <div className="gu-stat-tile">
+                  <span className="gu-stat-num">{community.postCount || posts.length}</span>
+                  <span className="gu-stat-label">Discussions</span>
+                </div>
+                <div className="gu-stat-tile">
+                  <span className="gu-stat-num">{community.memberCount || 0}</span>
+                  <span className="gu-stat-label">Members</span>
+                </div>
+              </div>
+            </div>
+
+            {(isMod || isOwner) && (
+              <div className="card" style={{ background: 'var(--primary-light)', borderColor: 'var(--primary-border)' }}>
+                <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--primary)', marginBottom: '4px' }}>
+                  Moderation
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  ✓ {isOwner ? 'You are the Community Head' : 'You are a Moderator'}
+                </div>
+              </div>
+            )}
+
+            <div className="card">
               <div
                 style={{
                   fontWeight: 700,
@@ -576,7 +695,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
                 ))}
               </div>
             </div>
-          </div>
+          </aside>
         </div>
       )}
 

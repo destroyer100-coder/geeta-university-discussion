@@ -12,6 +12,7 @@ import { Block } from '../models/Block.js';
 import { Mute } from '../models/Mute.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { permissionService } from '../services/permissionService.js';
+import { isValidSafeUrl } from '../utils/linkSafety.js';
 import { ERROR_CODES, AUDIT_ACTIONS, VISIBILITY, CONTENT_STATUS } from '../constants/index.js';
 
 const MAX_USER_SEARCH_LENGTH = 120;
@@ -263,18 +264,58 @@ export const getUserProfile = async (req, res, next) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
-    const { name, bio, department, year, avatar } = req.body;
+    const { name, bio, department, year, avatar } = req.body || {};
     const user = await User.findById(req.user._id);
+    if (!user || user.isDeleted) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
 
-    if (name) user.name = name.trim();
-    if (bio !== undefined) user.bio = bio;
-    if (department) user.department = department;
-    if (year) user.year = year;
-    if (avatar) user.avatar = avatar;
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Name must be between 1 and 100 characters.',
+        });
+      }
+      user.name = name.trim();
+    }
+    if (bio !== undefined) {
+      user.bio = typeof bio === 'string' ? bio.trim().slice(0, 200) : '';
+    }
+    if (department !== undefined && typeof department === 'string' && department.trim()) {
+      user.department = department.trim().slice(0, 100);
+    }
+    if (year !== undefined && typeof year === 'string' && year.trim()) {
+      user.year = year.trim().slice(0, 40);
+    }
+    if (avatar !== undefined) {
+      const cleanAvatar = typeof avatar === 'string' ? avatar.trim() : '';
+      if (cleanAvatar && !isValidSafeUrl(cleanAvatar)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Avatar URL must be a valid http or https link.',
+        });
+      }
+      user.avatar = cleanAvatar;
+    }
 
     await user.save();
 
-    res.json({ success: true, message: 'Profile updated successfully.', data: user });
+    res.json({
+      success: true,
+      message: 'Profile updated successfully.',
+      data: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        verified: user.verified,
+        department: user.department,
+        year: user.year,
+        avatar: user.avatar,
+        bio: user.bio,
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -582,7 +623,7 @@ await AuditLog.create({
 
 export const getUsers = async (req, res, next) => {
   try {
-    const { search, department, role, page = 1, limit = 50 } = req.query;
+    const { search, department, year, role, page = 1, limit = 50 } = req.query;
     const pageNumber = Number(page);
     const pageSize = Number(limit);
 
@@ -620,6 +661,7 @@ export const getUsers = async (req, res, next) => {
       }
     }
     if (department && department !== 'All') query.department = department;
+    if (year && year !== 'All') query.year = year;
     if (role && role !== 'All') query.role = role;
 
     // Filter blocked users if authenticated.

@@ -196,11 +196,6 @@ export const ProfilePage = () => {
     alert('Profile link copied to clipboard!');
   };
 
-  // Direct Message action
-  const handleSendMessage = () => {
-    navigate(`/messages?user=${profileData._id}`);
-  };
-
   // Account Deletion
   const handleDeleteAccount = async () => {
     const confirmation = window.prompt(
@@ -249,8 +244,9 @@ export const ProfilePage = () => {
         {/* Cover Banner */}
         <div
           style={{
-            height: '130px',
-            background: 'linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #3b82f6 100%)',
+            height: '150px',
+            background:
+              'linear-gradient(120deg, rgba(6, 78, 31, 0.85) 0%, rgba(11, 93, 42, 0.45) 55%, rgba(2, 44, 19, 0.72) 100%), url("/campus-hero.jpg") center 42% / cover no-repeat',
             position: 'relative',
           }}
         >
@@ -309,15 +305,6 @@ export const ProfilePage = () => {
                   </button>
 
                   <button
-                    className="btn btn-secondary"
-                    onClick={handleSendMessage}
-                    style={{ fontWeight: 600 }}
-                  >
-                    <Icon name="messageSquare" size={14} />
-                    <span>Message</span>
-                  </button>
-
-                  <button
                     className="btn btn-secondary btn-sm"
                     onClick={handleToggleMute}
                     disabled={actionLoading}
@@ -346,6 +333,12 @@ export const ProfilePage = () => {
                     <Icon name="edit3" size={14} />
                     <span>Edit Profile</span>
                   </button>
+                  <Link
+                    to="/settings?tab=account"
+                    className="btn btn-primary btn-sm"
+                  >
+                    Account Settings
+                  </Link>
                   <button
                     className="btn btn-outline btn-sm"
                     style={{ color: '#ef4444', borderColor: '#fca5a5' }}
@@ -427,7 +420,9 @@ export const ProfilePage = () => {
         </div>
       </div>
 
-      {/* Tab Panels */}
+      {/* Tab Panels + PDF Page 14 Right Overview Sidebar */}
+      <div className="gu-split-grid">
+      <div>
       {/* 1. Discussions Tab */}
       {activeTab === 'posts' && (
         <div>
@@ -653,6 +648,62 @@ export const ProfilePage = () => {
           )}
         </div>
       )}
+      </div>
+
+      {/* Right Sidebar (PDF Page 14) */}
+      <aside className="gu-side-stack">
+        <div className="card">
+          <div style={{ fontWeight: 700, fontSize: '0.94rem', marginBottom: '12px' }}>
+            📊 Profile Overview
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', textAlign: 'center' }}>
+            <div className="gu-stat-tile" style={{ alignItems: 'center' }}>
+              <span className="gu-stat-num">{userPosts.length}</span>
+              <span className="gu-stat-label">Posts</span>
+            </div>
+            <div className="gu-stat-tile" style={{ alignItems: 'center' }}>
+              <span className="gu-stat-num">
+                {userPosts.reduce((acc, p) => acc + (p.likesCount ?? (p.likes?.length || 0)), 0)}
+              </span>
+              <span className="gu-stat-label">Likes</span>
+            </div>
+            <div className="gu-stat-tile" style={{ alignItems: 'center' }}>
+              <span className="gu-stat-num">{userComments.length}</span>
+              <span className="gu-stat-label">Comments</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <strong style={{ fontSize: '0.94rem' }}>👤 About</strong>
+            {isOwnProfile && (
+              <button
+                type="button"
+                onClick={() => setShowEditModal(true)}
+                style={{ border: 'none', background: 'transparent', color: 'var(--primary)', fontWeight: 600, fontSize: '0.78rem', cursor: 'pointer' }}
+              >
+                Edit
+              </button>
+            )}
+          </div>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            {profileData.bio || 'Geeta University academic community member.'}
+          </p>
+        </div>
+
+        <div className="card">
+          <div style={{ fontWeight: 700, fontSize: '0.94rem', marginBottom: '10px' }}>
+            🎓 Academic Details
+          </div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div><strong>Department:</strong> {profileData.department || 'Geeta University'}</div>
+            {profileData.year && <div><strong>Year:</strong> {profileData.year}</div>}
+            <div><strong>Communities:</strong> {profileData.communities?.length || 0} joined</div>
+          </div>
+        </div>
+      </aside>
+      </div>
 
       {/* Edit Profile Modal */}
       {showEditModal && (

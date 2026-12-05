@@ -68,17 +68,18 @@ const validationError = (res, message) =>
 
 export const getEvents = async (req, res, next) => {
   try {
-    const { community, upcoming = 'true' } = req.query;
+    const { community, upcoming = 'all', category } = req.query;
 
     if (community && !isValidObjectId(community)) {
       return validationError(res, 'Invalid community ID.');
     }
-    if (!['true', 'false'].includes(upcoming)) {
-      return validationError(res, 'The upcoming filter must be true or false.');
+    if (!['true', 'false', 'all'].includes(upcoming)) {
+      return validationError(res, 'The upcoming filter must be true, false, or all.');
     }
 
     const filter = {};
     if (community) filter.community = community;
+    if (category && category !== 'All') filter.category = category;
     if (upcoming === 'true') {
       filter.date = { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) };
     }

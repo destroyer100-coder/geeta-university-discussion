@@ -169,20 +169,45 @@ export const getCommunities = async (req, res, next) => {
       sortOption = { createdAt: -1 };
     }
 
-   const communities = await Community.find({
-  ...query,
-  'permissions.visibility': { $ne: VISIBILITY.MEMBERS_ONLY },
-})
-  .populate('owner', 'name avatar department')
-  .populate('moderators', 'name avatar')
-  .sort(sortOption);
+    // Include public communities, plus private communities the authenticated
+    // user owns, actively belongs to, or can access as platform admin.
+    let visibilityFilter = { 'permissions.visibility': { $ne: VISIBILITY.MEMBERS_ONLY } };
+    if (req.user) {
+      if (req.user.role === 'admin') {
+        visibilityFilter = {};
+      } else {
+        const myActiveMemberships = await CommunityMember.find({
+          user: req.user._id,
+          status: 'active',
+        }).select('community');
+        const myCommunityIds = myActiveMemberships.map((m) => m.community);
+        visibilityFilter = {
+          $or: [
+            { 'permissions.visibility': { $ne: VISIBILITY.MEMBERS_ONLY } },
+            { owner: req.user._id },
+            { _id: { $in: myCommunityIds } },
+          ],
+        };
+      }
+    }
 
-    // Obey privacy and enrich with membership if user is authenticated
+    const communities = await Community.find({
+      ...query,
+      ...visibilityFilter,
+    })
+      .populate('owner', 'name avatar department')
+      .populate('moderators', 'name avatar')
+      .sort(sortOption);
+
+    // Enrich with membership & moderation flags for CommunityList / Settings
     const enriched = await Promise.all(
       communities.map(async (comm) => {
         let isMember = false;
         let userRole = null;
         let membershipStatus = null;
+        const isOwner = Boolean(
+          req.user && comm.owner && (comm.owner._id || comm.owner).toString() === req.user._id.toString()
+        );
         if (req.user) {
           const mem = await CommunityMember.findOne({
             user: req.user._id,
@@ -202,6 +227,9 @@ export const getCommunities = async (req, res, next) => {
           isCurrentUserMember: isMember,
           currentUserRole: userRole,
           currentUserMembershipStatus: membershipStatus,
+          canModerate: Boolean(
+            isOwner || userRole === 'moderator' || req.user?.role === 'admin'
+          ),
         };
       })
     );

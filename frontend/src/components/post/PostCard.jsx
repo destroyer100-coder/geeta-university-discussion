@@ -215,8 +215,7 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
   const canLockThisPost = Boolean(perms?.lock || user?.role === 'admin');
   const canDeletePost = Boolean(isPostAuthor || perms?.delete || user?.role === 'admin');
 
-  // Group attachments
-  const videoAttachments = attachments.filter((a) => a.type === 'video');
+  // Group attachments (video/audio not allowed per upload policy)
   const imageAttachments = attachments.filter((a) => a.type === 'image');
   const fileAttachments = attachments.filter((a) => a.type === 'file' && !a.folder);
   const folderFiles = attachments.filter((a) => a.folder || a.folderRelativePath);
@@ -421,39 +420,7 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
             </span>
           </div>
 
-          {/* 1. Video Attachment */}
-          {videoAttachments.length > 0 && (
-            <div style={{ marginBottom: '12px' }}>
-              {videoAttachments.map((vid, idx) => (
-                <div key={idx} className="video-player-box">
-                  <video
-                    controls
-                    preload="metadata"
-                    className="video-element"
-                    poster={vid.metadata?.thumbnail || ''}
-                    src={vid.url}
-                  >
-                    <source src={vid.url} type={vid.mimeType || 'video/mp4'} />
-                    Your browser does not support HTML5 video.
-                  </video>
-                  <div
-                    style={{
-                      padding: '6px 10px',
-                      fontSize: '0.75rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      background: '#f8fafc',
-                    }}
-                  >
-                    <span>🎬 {vid.originalName}</span>
-                    <span>{(vid.size / (1024 * 1024)).toFixed(1)} MB</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 2. Image Attachments */}
+          {/* 1. Image Attachments */}
           {imageAttachments.length > 0 && (
             <div
               className={`images-grid ${imageAttachments.length > 1 ? 'images-grid-multi' : ''}`}

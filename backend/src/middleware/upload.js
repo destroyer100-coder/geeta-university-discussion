@@ -37,26 +37,26 @@ const fileFilter = (req, file, cb) => {
     '.png': ['image/png'],
     '.gif': ['image/gif'],
     '.webp': ['image/webp'],
-    '.mp4': ['video/mp4'],
-    '.webm': ['video/webm'],
-    '.mov': ['video/quicktime'],
     '.pdf': ['application/pdf'],
-    '.txt': ['text/plain'],
-    '.csv': ['text/csv', 'application/vnd.ms-excel'],
     '.doc': ['application/msword'],
     '.docx': ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    '.xls': ['application/vnd.ms-excel'],
-    '.xlsx': ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
-    '.ppt': ['application/vnd.ms-powerpoint'],
-    '.pptx': ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
-    '.zip': ['application/zip', 'application/x-zip-compressed'],
+    '.zip': ['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'],
   };
 
   const ext = path.extname(file.originalname).toLowerCase();
   const allowedMimes = allowedTypes[ext];
 
-  if (!allowedMimes || !allowedMimes.includes(file.mimetype)) {
-    return cb(new Error('This file type is not permitted for upload.'), false);
+  if (
+    !allowedMimes ||
+    !allowedMimes.includes(file.mimetype) ||
+    file.mimetype.startsWith('video/') ||
+    file.mimetype.startsWith('audio/')
+  ) {
+    const err = new Error(
+      'Only PDF, DOC, DOCX, ZIP, and image files up to 10 MB are allowed (video and audio are not permitted).'
+    );
+    err.statusCode = 400;
+    return cb(err, false);
   }
 
   cb(null, true);
@@ -66,7 +66,7 @@ export const uploadMiddleware = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 25 * 1024 * 1024, // 25 MB per file
+    fileSize: 10 * 1024 * 1024, // 10 MB per file (matches frontend upload limit)
     files: 5,
     fields: 20,
     parts: 25,
