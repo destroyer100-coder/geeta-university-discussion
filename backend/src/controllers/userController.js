@@ -302,10 +302,13 @@ export const updateProfile = async (req, res, next) => {
     if (avatar !== undefined) {
       const cleanAvatar = typeof avatar === 'string' ? avatar.trim() : '';
       const isLocalAvatar = /^\/api\/users\/avatar\/u-[a-f0-9]{24}-[a-f0-9]{32}\.(jpg|jpeg|png|gif|webp)$/i.test(cleanAvatar);
-      if (cleanAvatar && !isLocalAvatar && !isValidSafeUrl(cleanAvatar)) {
+      const isImageDataUrl =
+        /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(cleanAvatar) &&
+        cleanAvatar.length <= 350000;
+      if (cleanAvatar && !isLocalAvatar && !isImageDataUrl && !isValidSafeUrl(cleanAvatar)) {
         return res.status(400).json({
           success: false,
-          message: 'Invalid avatar path or URL.',
+          message: 'Invalid avatar image or URL.',
         });
       }
       user.avatar = cleanAvatar;

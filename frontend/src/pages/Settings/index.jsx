@@ -19,7 +19,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { communitiesApi, reportsApi, usersApi } from '../../services/api';
+import { usersApi, communitiesApi, reportsApi } from '../../services/api';
+import { readAndCompressAvatar } from '../../utils/imageUpload';
 import {
   DEFAULT_APPEARANCE,
   THEME_PRESETS,
@@ -182,28 +183,15 @@ export const SettingsPage = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setAccountStatus({ type: 'error', text: 'Please select a valid image file (JPG, PNG, GIF, or WebP).' });
-      e.target.value = '';
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      setAccountStatus({ type: 'error', text: 'Profile image must be 10 MB or smaller.' });
-      e.target.value = '';
-      return;
-    }
-
     setUploadingAvatar(true);
     setAccountStatus(null);
-    const formData = new FormData();
-    formData.append('avatar', file);
 
     try {
-      const res = await usersApi.uploadAvatar(formData);
-      if (res.success && res.data?.avatar) {
-        setAvatar(res.data.avatar);
-        setAccountStatus({ type: 'success', text: 'Profile photo uploaded! Refreshing...' });
+      const compressedDataUrl = await readAndCompressAvatar(file);
+      const res = await usersApi.updateProfile({ avatar: compressedDataUrl });
+      if (res.success) {
+        setAvatar(res.data?.avatar || compressedDataUrl);
+        setAccountStatus({ type: 'success', text: 'Profile photo updated! Refreshing...' });
         setTimeout(() => window.location.reload(), 600);
       }
     } catch (err) {
@@ -453,25 +441,6 @@ export const SettingsPage = () => {
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => avatarInputRef.current?.click()}
-                          disabled={uploadingAvatar}
-                        >
-                          <Upload size={14} />
-                          <span>{uploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
-                        </button>
-                        {avatar && (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={handleRemoveAvatar}
-                            disabled={uploadingAvatar}
-                          >
-                            Remove
-                          </button>
-                        )}
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"

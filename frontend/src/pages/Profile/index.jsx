@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi, postsApi } from '../../services/api';
+import { readAndCompressAvatar } from '../../utils/imageUpload';
 import { PostCard } from '../../components/post/PostCard';
 import { Icon } from '../../components/common/Icons';
 
@@ -193,24 +194,14 @@ export const ProfilePage = () => {
   const handleUploadProfileAvatar = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      alert('Please select a valid image file (JPG, PNG, GIF, or WebP).');
-      e.target.value = '';
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      alert('Profile image must be 10 MB or smaller.');
-      e.target.value = '';
-      return;
-    }
     setUploadingAvatar(true);
-    const formData = new FormData();
-    formData.append('avatar', file);
     try {
-      const res = await usersApi.uploadAvatar(formData);
-      if (res.success && res.data?.avatar) {
-        setEditAvatar(res.data.avatar);
-        setProfileData((prev) => ({ ...prev, avatar: res.data.avatar }));
+      const compressedDataUrl = await readAndCompressAvatar(file);
+      const res = await usersApi.updateProfile({ avatar: compressedDataUrl });
+      if (res.success) {
+        const nextAvatar = res.data?.avatar || compressedDataUrl;
+        setEditAvatar(nextAvatar);
+        setProfileData((prev) => ({ ...prev, avatar: nextAvatar }));
       }
     } catch (err) {
       alert(err.message || 'Failed to upload photo');
