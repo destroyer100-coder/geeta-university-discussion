@@ -140,6 +140,50 @@ html[data-theme='dark'] .gu-announcements-btn {
   border-color: #855e14;
 }
 
+.gu-danger-box {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.gu-danger-sub {
+  color: #b91c1c;
+}
+
+.gu-danger-btn {
+  background: #ffffff;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+}
+
+html[data-theme='dark'] .gu-danger-box {
+  background: #2b1316;
+  border-color: #7f1d1d;
+  color: #fecaca;
+}
+
+html[data-theme='dark'] .gu-danger-sub {
+  color: #fca5a5;
+}
+
+html[data-theme='dark'] .gu-danger-btn {
+  background: #3f161b;
+  color: #fecaca;
+  border-color: #991b1b;
+}
+
+.gu-warning-box {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+
+html[data-theme='dark'] .gu-warning-box {
+  background: #261e0c;
+  border-color: #785b1a;
+  color: #fde68a;
+}
+
 /* ==================== Top Navbar (Forest Green Shell) ==================== */
 .navbar {
   background: linear-gradient(90deg, var(--sidebar-bottom, #022c13) 0%, var(--sidebar-top, #06441e) 100%);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi, postsApi } from '../../services/api';
@@ -26,7 +26,9 @@ export const ProfilePage = () => {
   const [editDepartment, setEditDepartment] = useState('');
   const [editYear, setEditYear] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const profileAvatarInputRef = useRef(null);
 
   // Target User ID: if no id or 'me', use currentUser
   const targetUserId = !id || id === 'me' || id === 'user' ? currentUser?._id : id;
@@ -172,7 +174,6 @@ export const ProfilePage = () => {
         bio: editBio,
         department: editDepartment,
         year: editYear,
-        avatar: editAvatar,
       });
       if (res.success) {
         setProfileData((prev) => ({
@@ -186,6 +187,51 @@ export const ProfilePage = () => {
       alert(err.message || 'Failed to update profile');
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  const handleUploadProfileAvatar = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select a valid image file (JPG, PNG, GIF, or WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Profile image must be 10 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
+    setUploadingAvatar(true);
+    const formData = new FormData();
+    formData.append('avatar', file);
+    try {
+      const res = await usersApi.uploadAvatar(formData);
+      if (res.success && res.data?.avatar) {
+        setEditAvatar(res.data.avatar);
+        setProfileData((prev) => ({ ...prev, avatar: res.data.avatar }));
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to upload photo');
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveProfileAvatar = async () => {
+    setUploadingAvatar(true);
+    try {
+      const res = await usersApi.updateProfile({ avatar: '' });
+      if (res.success) {
+        setEditAvatar('');
+        setProfileData((prev) => ({ ...prev, avatar: '' }));
+      }
+    } catch (err) {
+      alert(err.message || 'Failed to remove photo');
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -771,15 +817,60 @@ export const ProfilePage = () => {
                 />
               </div>
 
-              <div style={{ marginBottom: '20px' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Avatar Image URL</label>
+              <div style={{ marginBottom: '14px' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>
+                  University Email (Locked)
+                </label>
                 <input
-                  type="url"
+                  type="email"
                   className="form-control"
-                  placeholder="https://images.unsplash.com/..."
-                  value={editAvatar}
-                  onChange={(e) => setEditAvatar(e.target.value)}
+                  value={currentUser?.email || ''}
+                  disabled
+                  readOnly
+                  style={{ opacity: 0.78, cursor: 'not-allowed' }}
                 />
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  Email cannot be changed after login. Contact Platform Admin to request an update.
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '20px' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '6px' }}>Profile Photo</label>
+                <input
+                  ref={profileAvatarInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.gif,.webp,image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleUploadProfileAvatar}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <img
+                    src={editAvatar || 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + encodeURIComponent(editName || 'User')}
+                    alt={editName}
+                    style={{ width: 44, height: 44, borderRadius: '50%', objectFit: 'cover' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => profileAvatarInputRef.current?.click()}
+                    disabled={uploadingAvatar}
+                  >
+                    {uploadingAvatar ? 'Uploading...' : 'Upload Photo'}
+                  </button>
+                  {editAvatar && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={handleRemoveProfileAvatar}
+                      disabled={uploadingAvatar}
+                    >
+                      Remove
+                    </button>
+                  )}
+                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    JPG, PNG, GIF or WebP • Max 10 MB
+                  </span>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>

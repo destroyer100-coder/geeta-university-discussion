@@ -165,6 +165,7 @@ export const usersApi = {
   getProfile: (id) => request(`/users/${id}`),
   updateProfile: (payload) =>
     request('/users/profile', { method: 'PATCH', body: JSON.stringify(payload) }),
+  uploadAvatar: (formData) => request('/users/avatar', { method: 'POST', body: formData }),
   getSaved: () => request('/users/saved'),
   toggleFollow: (targetType, targetId) =>
     request('/users/follow', {

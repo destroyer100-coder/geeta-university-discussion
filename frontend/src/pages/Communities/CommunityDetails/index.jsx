@@ -271,7 +271,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
           borderRadius: 'var(--radius-lg)',
           overflow: 'hidden',
           border: '1px solid var(--border-color)',
-          background: '#ffffff',
+          background: 'var(--bg-card)',
           marginBottom: '20px',
         }}
       >
@@ -307,7 +307,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
                   height: 72,
                   borderRadius: '16px',
                   objectFit: 'cover',
-                  border: '4px solid #ffffff',
+                  border: '4px solid var(--bg-card)',
                   boxShadow: 'var(--shadow-md)',
                   marginTop: '-44px',
                 }}
@@ -452,9 +452,8 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
           <div>
             {!canPost && (
               <div
+                className="gu-warning-box"
                 style={{
-                  background: '#fffbeb',
-                  border: '1px solid #fde68a',
                   borderRadius: 'var(--radius-md)',
                   padding: '12px 16px',
                   marginBottom: '16px',
@@ -465,7 +464,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Icon name="lock" size={18} color="#d97706" />
-                  <span style={{ fontSize: '0.825rem', color: '#92400e' }}>
+                  <span style={{ fontSize: '0.825rem' }}>
                     {community.currentUserPermission?.reason || 'Posting is restricted in this community.'}
                   </span>
                 </div>
@@ -759,11 +758,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
               {pendingPosts.map((post) => (
                 <div
                   key={post._id}
+                  className="gu-warning-box"
                   style={{
                     padding: '16px',
-                    border: '1px solid #fed7aa',
                     borderRadius: 'var(--radius-md)',
-                    background: '#fffbeb',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
@@ -878,11 +876,10 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
               {joinRequests.map((req) => (
                 <div
                   key={req._id}
+                  className="gu-warning-box"
                   style={{
                     padding: '16px',
-                    border: '1px solid #fed7aa',
                     borderRadius: 'var(--radius-md)',
-                    background: '#fffbeb',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
@@ -1058,7 +1055,7 @@ export const CommunityDetails = ({ onOpenCreatePostWithCommunity }) => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {auditLogs.map((log) => (
-                <div key={log._id} style={{ padding: '12px 16px', background: '#f8fafc', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}>
+                <div key={log._id} style={{ padding: '12px 16px', background: 'var(--bg-muted)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-color)', fontSize: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                     <span style={{ fontWeight: 700, color: 'var(--primary)' }}>
                       Action: {log.action}

@@ -3,6 +3,8 @@ import {
   getUsers,
   getUserProfile,
   updateProfile,
+  uploadAvatar,
+  serveAvatar,
   getSavedPosts,
   toggleFollow,
   blockUser,
@@ -13,6 +15,8 @@ import {
   deleteMyAccount,
 } from '../controllers/userController.js';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
+import { uploadMiddleware } from '../middleware/upload.js';
+import { uploadLimiter } from '../middleware/rateLimit.js';
 
 const router = express.Router();
 
@@ -21,6 +25,8 @@ router.get('/saved', authenticate, getSavedPosts);
 router.get('/me/restrictions', authenticate, getMyRestrictions);
 router.post('/follow', authenticate, toggleFollow);
 router.patch('/profile', authenticate, updateProfile);
+router.post('/avatar', authenticate, uploadLimiter, uploadMiddleware.single('avatar'), uploadAvatar);
+router.get('/avatar/:filename', serveAvatar);
 router.delete('/me', authenticate, deleteMyAccount);
 
 // Block & Mute actions (Point 14 & 18)

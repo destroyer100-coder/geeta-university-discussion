@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   ChevronRight,
   Edit3,
   GraduationCap,
+  Lock,
   Monitor,
   Moon,
   Palette,
@@ -13,6 +14,7 @@ import {
   Shield,
   Sun,
   Trash2,
+  Upload,
   User,
   Users,
 } from 'lucide-react';
@@ -92,8 +94,10 @@ export const SettingsPage = () => {
   const [year, setYear] = useState(user?.year || '3rd Year');
   const [bio, setBio] = useState(user?.bio || '');
   const [avatar, setAvatar] = useState(user?.avatar || '');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
   const [accountStatus, setAccountStatus] = useState(null);
+  const avatarInputRef = useRef(null);
 
   // Appearance State
   const [appearance, setAppearance] = useState(() => loadAppearance());
@@ -161,7 +165,6 @@ export const SettingsPage = () => {
         department,
         year,
         bio: bio.trim(),
-        avatar: avatar.trim(),
       });
       if (res.success) {
         setAccountStatus({ type: 'success', text: 'Account profile saved. Refreshing...' });
@@ -172,6 +175,58 @@ export const SettingsPage = () => {
       setAccountStatus({ type: 'error', text: err.message || 'Failed to update profile.' });
     } finally {
       setSavingAccount(false);
+    }
+  };
+
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setAccountStatus({ type: 'error', text: 'Please select a valid image file (JPG, PNG, GIF, or WebP).' });
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setAccountStatus({ type: 'error', text: 'Profile image must be 10 MB or smaller.' });
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingAvatar(true);
+    setAccountStatus(null);
+    const formData = new FormData();
+    formData.append('avatar', file);
+
+    try {
+      const res = await usersApi.uploadAvatar(formData);
+      if (res.success && res.data?.avatar) {
+        setAvatar(res.data.avatar);
+        setAccountStatus({ type: 'success', text: 'Profile photo uploaded! Refreshing...' });
+        setTimeout(() => window.location.reload(), 600);
+      }
+    } catch (err) {
+      setAccountStatus({ type: 'error', text: err.message || 'Failed to upload profile photo.' });
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setUploadingAvatar(true);
+    setAccountStatus(null);
+    try {
+      const res = await usersApi.updateProfile({ avatar: '' });
+      if (res.success) {
+        setAvatar('');
+        setAccountStatus({ type: 'success', text: 'Profile photo removed.' });
+      }
+    } catch (err) {
+      setAccountStatus({ type: 'error', text: err.message || 'Failed to remove profile photo.' });
+    } finally {
+      setUploadingAvatar(false);
     }
   };
 
@@ -299,7 +354,7 @@ export const SettingsPage = () => {
                     borderRadius: '10px',
                     border: 'none',
                     background: isActive ? 'var(--primary-light)' : 'transparent',
-                    color: isActive ? 'var(--primary)' : 'var(--text-secondary)',
+                    color: isActive ? 'var(--primary-text, var(--primary))' : 'var(--text-secondary)',
                     fontWeight: isActive ? 700 : 500,
                     fontSize: '0.88rem',
                     textAlign: 'left',
@@ -353,6 +408,15 @@ export const SettingsPage = () => {
                     </div>
                   )}
 
+                  {/* Hidden Avatar Upload Input */}
+                  <input
+                    ref={avatarInputRef}
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.gif,.webp,image/*"
+                    style={{ display: 'none' }}
+                    onChange={handleAvatarUpload}
+                  />
+
                   {/* Profile Details Card (PDF Page 16) */}
                   <div
                     style={{
@@ -364,7 +428,7 @@ export const SettingsPage = () => {
                     }}
                   >
                     <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <User size={15} color="var(--primary)" />
+                      <User size={15} color="var(--primary-text, var(--primary))" />
                       <span>Profile Details</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '14px' }}>
@@ -382,13 +446,32 @@ export const SettingsPage = () => {
                           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                             {user.department || 'Geeta University'} {user.year ? `• ${user.year}` : ''}
                           </div>
-                          <div style={{ fontSize: '0.76rem', color: 'var(--primary)', fontWeight: 600 }}>
+                          <div style={{ fontSize: '0.76rem', color: 'var(--primary-text, var(--primary))', fontWeight: 600 }}>
                             Geeta University
                           </div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '8px' }}>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => avatarInputRef.current?.click()}
+                          disabled={uploadingAvatar}
+                        >
+                          <Upload size={14} />
+                          <span>{uploadingAvatar ? 'Uploading...' : 'Upload Photo'}</span>
+                        </button>
+                        {avatar && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={handleRemoveAvatar}
+                            disabled={uploadingAvatar}
+                          >
+                            Remove
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -420,7 +503,17 @@ export const SettingsPage = () => {
                           <span style={{ color: 'var(--text-muted)' }}>Full Name</span>
                           <strong>{user.name}</strong>
                           <span style={{ color: 'var(--text-muted)' }}>Email</span>
-                          <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</strong>
+                          <div>
+                            <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                              {user.email}
+                              <span className="badge badge-muted" style={{ fontSize: '0.68rem', gap: '4px' }}>
+                                <Lock size={10} /> Locked
+                              </span>
+                            </strong>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                              Cannot be changed after login. Contact Platform Admin for updates.
+                            </div>
+                          </div>
                           <span style={{ color: 'var(--text-muted)' }}>Bio</span>
                           <span>{user.bio || 'No bio added yet.'}</span>
                         </div>
@@ -466,14 +559,22 @@ export const SettingsPage = () => {
                         </div>
 
                         <div className="form-group">
-                          <label className="form-label" htmlFor="settings-email">University Email</label>
+                          <label className="form-label" htmlFor="settings-email" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                            <Lock size={13} />
+                            <span>University Email (Locked)</span>
+                          </label>
                           <input
                             id="settings-email"
                             type="email"
                             className="form-control"
                             value={user.email}
                             disabled
+                            readOnly
+                            style={{ opacity: 0.78, cursor: 'not-allowed' }}
                           />
+                          <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                            Email cannot be changed after registration. Contact Platform Admin to request an email change.
+                          </div>
                         </div>
 
                         <div className="form-group">
@@ -506,15 +607,41 @@ export const SettingsPage = () => {
                       </div>
 
                       <div className="form-group">
-                        <label className="form-label" htmlFor="settings-avatar">Profile Photo URL</label>
-                        <input
-                          id="settings-avatar"
-                          type="url"
-                          className="form-control"
-                          placeholder="https://..."
-                          value={avatar}
-                          onChange={(e) => setAvatar(e.target.value)}
-                        />
+                        <label className="form-label">Profile Photo</label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', padding: '12px', borderRadius: '10px', background: 'var(--bg-muted)', border: '1px solid var(--border-color)' }}>
+                          <img
+                            src={
+                              avatar ||
+                              `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name || 'User')}`
+                            }
+                            alt={user.name}
+                            style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover' }}
+                          />
+                          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => avatarInputRef.current?.click()}
+                              disabled={uploadingAvatar}
+                            >
+                              <Upload size={14} />
+                              <span>{uploadingAvatar ? 'Uploading...' : 'Upload New Photo'}</span>
+                            </button>
+                            {avatar && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={handleRemoveAvatar}
+                                disabled={uploadingAvatar}
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            JPG, PNG, GIF or WebP • Max 10 MB
+                          </span>
+                        </div>
                       </div>
 
                       <div className="form-group">
@@ -579,11 +706,10 @@ export const SettingsPage = () => {
                     </div>
 
                     <div
+                      className="gu-danger-box"
                       style={{
                         padding: '16px',
                         borderRadius: '14px',
-                        background: '#fef2f2',
-                        border: '1px solid #fecaca',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
@@ -591,18 +717,18 @@ export const SettingsPage = () => {
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700, color: '#991b1b', fontSize: '0.92rem', marginBottom: '4px' }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem', marginBottom: '4px' }}>
                           Danger Zone
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: '#b91c1c' }}>
+                        <div className="gu-danger-sub" style={{ fontSize: '0.8rem' }}>
                           Irreversible action: permanently anonymizes your profile and disables login.
                         </div>
                       </div>
                       <button
                         type="button"
-                        className="btn btn-sm"
+                        className="btn btn-sm gu-danger-btn"
                         onClick={handleDeleteAccount}
-                        style={{ background: '#ffffff', color: '#dc2626', border: '1px solid #fca5a5', alignSelf: 'flex-start', fontWeight: 700 }}
+                        style={{ alignSelf: 'flex-start', fontWeight: 700 }}
                       >
                         <Trash2 size={14} />
                         <span>Delete Account</span>

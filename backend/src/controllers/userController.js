@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { User } from '../models/User.js';
 import { Post } from '../models/Post.js';
 import { Comment } from '../models/Comment.js';
@@ -13,6 +15,7 @@ import { Mute } from '../models/Mute.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { permissionService } from '../services/permissionService.js';
 import { isValidSafeUrl } from '../utils/linkSafety.js';
+import { UPLOAD_DIR } from '../config/env.js';
 import { ERROR_CODES, AUDIT_ACTIONS, VISIBILITY, CONTENT_STATUS } from '../constants/index.js';
 
 const MAX_USER_SEARCH_LENGTH = 120;
@@ -264,7 +267,15 @@ export const getUserProfile = async (req, res, next) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
-    const { name, bio, department, year, avatar } = req.body || {};
+    const { name, bio, department, year, avatar, email, role } = req.body || {};
+    if (email !== undefined || role !== undefined) {
+      return res.status(403).json({
+        success: false,
+        message: 'University email and platform role are locked. Contact a Platform Admin to request changes.',
+        error: { code: ERROR_CODES.FORBIDDEN, message: 'Email and role cannot be modified.' },
+      });
+    }
+
     const user = await User.findById(req.user._id);
     if (!user || user.isDeleted) {
       return res.status(404).json({ success: false, message: 'User not found.' });
@@ -290,10 +301,11 @@ export const updateProfile = async (req, res, next) => {
     }
     if (avatar !== undefined) {
       const cleanAvatar = typeof avatar === 'string' ? avatar.trim() : '';
-      if (cleanAvatar && !isValidSafeUrl(cleanAvatar)) {
+      const isLocalAvatar = /^\/api\/users\/avatar\/u-[a-f0-9]{24}-[a-f0-9]{32}\.(jpg|jpeg|png|gif|webp)$/i.test(cleanAvatar);
+      if (cleanAvatar && !isLocalAvatar && !isValidSafeUrl(cleanAvatar)) {
         return res.status(400).json({
           success: false,
-          message: 'Avatar URL must be a valid http or https link.',
+          message: 'Invalid avatar path or URL.',
         });
       }
       user.avatar = cleanAvatar;
@@ -316,6 +328,88 @@ export const updateProfile = async (req, res, next) => {
         bio: user.bio,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const AVATAR_FILE_PATTERN = /^u-([a-f0-9]{24})-([a-f0-9]{32})\.(jpg|jpeg|png|gif|webp)$/i;
+const AVATAR_MIME_BY_EXT = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+};
+
+export const uploadAvatar = async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select an image file (JPG, PNG, GIF, or WebP, max 10 MB).',
+      });
+    }
+
+    if (!req.file.mimetype.startsWith('image/') || !AVATAR_FILE_PATTERN.test(req.file.filename)) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(400).json({
+        success: false,
+        message: 'Only image files (JPG, PNG, GIF, WebP) are allowed for profile photos.',
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user || user.isDeleted) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    const avatarUrl = `/api/users/avatar/${req.file.filename}`;
+    user.avatar = avatarUrl;
+    await user.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile photo uploaded successfully.',
+      data: { avatar: avatarUrl },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const serveAvatar = async (req, res, next) => {
+  try {
+    const { filename } = req.params;
+    if (typeof filename !== 'string' || !AVATAR_FILE_PATTERN.test(filename)) {
+      return res.status(404).json({ success: false, message: 'Avatar not found.' });
+    }
+
+    const avatarPath = `/api/users/avatar/${filename}`;
+    const ownerExists = await User.exists({ avatar: avatarPath, isDeleted: { $ne: true } });
+    if (!ownerExists) {
+      return res.status(404).json({ success: false, message: 'Avatar not found.' });
+    }
+
+    const imagesRoot = path.resolve(UPLOAD_DIR, 'images');
+    const filePath = path.resolve(imagesRoot, filename);
+    const relative = path.relative(imagesRoot, filePath);
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative) || path.dirname(filePath) !== imagesRoot) {
+      return res.status(404).json({ success: false, message: 'Avatar not found.' });
+    }
+
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: 'Avatar file missing.' });
+    }
+
+    const ext = path.extname(filename).toLowerCase();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Type', AVATAR_MIME_BY_EXT[ext] || 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', next);
+    return stream.pipe(res);
   } catch (error) {
     next(error);
   }
