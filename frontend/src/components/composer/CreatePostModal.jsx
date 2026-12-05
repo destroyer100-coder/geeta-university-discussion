@@ -93,8 +93,7 @@ export const CreatePostModal = ({
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [tagInput, setTagInput] = useState('');
-  const [tags, setTags] = useState(['DSA', 'Placements']);
-  const [isAnonymous, setIsAnonymous] = useState(false);
+  const [tags, setTags] = useState([]);
   const [allowComments, setAllowComments] = useState(true);
   const [isQuestion, setIsQuestion] = useState(false);
 
@@ -216,9 +215,7 @@ export const CreatePostModal = ({
 
   const handleSelectPostType = (typeId) => {
     setPostType(typeId);
-    if (typeId === 'question') {
-      setIsQuestion(true);
-    }
+    setIsQuestion(typeId === 'question');
   };
 
   const handleAddTag = () => {
@@ -357,7 +354,7 @@ export const CreatePostModal = ({
       title: title.trim(),
       body: body.trim(),
       tags,
-      isAnonymous,
+      isAnonymous: false,
       allowComments,
       isQuestion,
       attachments,
@@ -369,6 +366,16 @@ export const CreatePostModal = ({
     try {
       const res = await postsApi.create(payload);
       if (res.success) {
+        setTitle('');
+        setBody('');
+        setTags([]);
+        setAttachments([]);
+        setFolderPaths([]);
+        setPoll(null);
+        setLinkPreview(null);
+        setPostType('discussion');
+        setAllowComments(true);
+        setIsQuestion(false);
         if (onPostCreated) onPostCreated(res.data);
         onClose();
       }
@@ -695,10 +702,11 @@ export const CreatePostModal = ({
                   <button
                     type="button"
                     className="composer-attach-pill"
+                    title="Upload PDF, DOC, DOCX, or ZIP (max 10 MB)"
                     onClick={() => fileInputRef.current?.click()}
                   >
                     <FileText size={15} color="var(--primary-text, var(--primary))" />
-                    <span>Document (PDF/DOC/ZIP)</span>
+                    <span>Document</span>
                   </button>
                   <button
                     type="button"
@@ -991,16 +999,18 @@ export const CreatePostModal = ({
 
             {/* Tags */}
             <div>
-              <label className="form-label">Tags</label>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+              <label className="form-label" style={{ marginBottom: '6px' }}>
+                Tags <span style={{ fontWeight: 500, color: 'var(--text-muted)' }}>(optional)</span>
+              </label>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: tags.length ? '8px' : '0' }}>
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Add tag (e.g. DSA, Placements, WebDev)..."
+                  placeholder="Add tag & press Enter (e.g. DSA, Placements)..."
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
+                    if (e.key === 'Enter' || e.key === ',') {
                       e.preventDefault();
                       handleAddTag();
                     }
@@ -1010,49 +1020,62 @@ export const CreatePostModal = ({
                   Add
                 </button>
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                {tags.map((t) => (
-                  <span key={t} className="tag-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                    #{t}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveTag(t)}
-                      style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', display: 'inline-flex' }}
-                      aria-label={`Remove tag ${t}`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
+              {tags.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {tags.map((t) => (
+                    <span key={t} className="tag-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      #{t}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveTag(t)}
+                        style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: 'inherit', display: 'inline-flex' }}
+                        aria-label={`Remove tag ${t}`}
+                      >
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Post Options */}
             <div className="composer-options-row">
-              <label className="composer-toggle-chip">
-                <input
-                  type="checkbox"
-                  checked={isAnonymous}
-                  onChange={(e) => setIsAnonymous(e.target.checked)}
-                />
-                <span>Post anonymously</span>
-              </label>
-              <label className="composer-toggle-chip">
-                <input
-                  type="checkbox"
-                  checked={allowComments}
-                  onChange={(e) => setAllowComments(e.target.checked)}
-                />
-                <span>Allow comments</span>
-              </label>
-              <label className="composer-toggle-chip">
-                <input
-                  type="checkbox"
-                  checked={isQuestion}
-                  onChange={(e) => setIsQuestion(e.target.checked)}
-                />
-                <span>Q&amp;A Mode</span>
-              </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={allowComments}
+                className={`composer-toggle-chip ${allowComments ? 'is-on' : ''}`}
+                onClick={() => setAllowComments((prev) => !prev)}
+              >
+                <span className="composer-switch-track" aria-hidden="true">
+                  <span className="composer-switch-thumb" />
+                </span>
+                <span className="composer-toggle-copy">
+                  <span className="composer-toggle-title">Allow Comments</span>
+                  <span className="composer-toggle-sub">
+                    {allowComments ? 'Members can reply' : 'Replies disabled'}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isQuestion}
+                className={`composer-toggle-chip ${isQuestion ? 'is-on' : ''}`}
+                onClick={() => setIsQuestion((prev) => !prev)}
+              >
+                <span className="composer-switch-track" aria-hidden="true">
+                  <span className="composer-switch-thumb" />
+                </span>
+                <span className="composer-toggle-copy">
+                  <span className="composer-toggle-title">Q&amp;A Mode</span>
+                  <span className="composer-toggle-sub">
+                    {isQuestion ? 'Marked as Question / Q&A' : 'Standard discussion'}
+                  </span>
+                </span>
+              </button>
             </div>
           </>
         ) : (

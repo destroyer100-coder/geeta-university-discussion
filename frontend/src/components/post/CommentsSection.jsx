@@ -615,7 +615,7 @@ export const CommentsSection = ({
                     border: '1px solid var(--border-color)',
                     borderRadius: '24px',
                     padding: '10px 18px',
-                    background: '#ffffff',
+                    background: 'var(--bg-muted)',
                     color: 'var(--text-muted)',
                     fontSize: '0.875rem',
                     cursor: 'text',

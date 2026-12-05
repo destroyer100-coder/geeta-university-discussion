@@ -508,6 +508,12 @@ export const DiscussionDetails = () => {
                     <span>Campus-Wide</span>
                   </span>
                 )}
+                {(post.type === 'question' || post.isQuestion) && (
+                  <span className="badge badge-primary">Q&amp;A</span>
+                )}
+                {post.allowComments === false && (
+                  <span className="badge badge-muted">Comments Off</span>
+                )}
               </div>
               <div style={{ fontSize: '0.775rem', color: 'var(--text-muted)' }}>
                 {author.year || author.department} • Posted{' '}

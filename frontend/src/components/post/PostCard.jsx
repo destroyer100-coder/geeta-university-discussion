@@ -336,7 +336,14 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
             </span>
           )}
           {currentPost.type === 'resource' && <span className="badge badge-accent">Resource</span>}
-          {currentPost.type === 'question' && <span className="badge badge-primary">Question</span>}
+          {(currentPost.type === 'question' || currentPost.isQuestion) && (
+            <span className="badge badge-primary">
+              {currentPost.type === 'question' ? 'Question' : 'Q&A'}
+            </span>
+          )}
+          {currentPost.allowComments === false && (
+            <span className="badge badge-muted">Comments Off</span>
+          )}
           {currentPost.type === 'announcement' && (
             <span className="badge badge-danger">Official</span>
           )}
