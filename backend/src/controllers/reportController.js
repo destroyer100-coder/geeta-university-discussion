@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { Report } from '../models/Report.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Post } from '../models/Post.js';
@@ -8,12 +9,30 @@ import { ERROR_CODES, COMMUNITY_MEMBER_ROLES } from '../constants/index.js';
 export const createReport = async (req, res, next) => {
   try {
     const { targetType, targetId, reason, details } = req.body;
+    const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 200) : '';
+    const cleanDetails = typeof details === 'string' ? details.trim().slice(0, 1000) : '';
 
-    if (!targetType || !targetId || !reason) {
+    if (!['post', 'comment', 'user'].includes(targetType) || !targetId || !cleanReason) {
       return res.status(400).json({
         success: false,
-        message: 'Target type, target ID, and reason are required.',
-        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Missing report fields.' },
+        message: 'Valid target type (post, comment, or user), target ID, and reason are required.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Missing or invalid report fields.' },
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid target ID.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid target ID.' },
+      });
+    }
+
+    if (targetType === 'user' && targetId.toString() === req.user._id.toString()) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot report your own account.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Self-report is not allowed.' },
       });
     }
 
@@ -51,8 +70,8 @@ export const createReport = async (req, res, next) => {
       reporter: req.user._id,
       targetType,
       targetId,
-      reason,
-      details: details || '',
+      reason: cleanReason,
+      details: cleanDetails,
       status: 'pending',
       community: communityId,
     });

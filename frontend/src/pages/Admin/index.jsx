@@ -1140,8 +1140,18 @@ export const AdminPage = () => {
                           {report.details}
                         </div>
                       )}
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                        Reported by {report.reporter?.name || 'Member'} • Target ID: {report.targetId}
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <span>Reported by {report.reporter?.name || 'Member'} • Target ID: {report.targetId}</span>
+                        {report.targetType === 'post' && (
+                          <Link to={`/discussions/${report.targetId}`} style={{ color: 'var(--primary-text, var(--primary))', fontWeight: 700 }}>
+                            View Post →
+                          </Link>
+                        )}
+                        {report.targetType === 'user' && (
+                          <Link to={`/profile/${report.targetId}`} style={{ color: 'var(--primary-text, var(--primary))', fontWeight: 700 }}>
+                            View Profile →
+                          </Link>
+                        )}
                       </div>
                     </div>
 

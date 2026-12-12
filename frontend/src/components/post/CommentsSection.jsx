@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../common/Icons';
+import { ReportModal } from '../common/ReportModal';
 import { postsApi, commentsApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
@@ -41,6 +42,7 @@ export const CommentsSection = ({
   const [replyingToId, setReplyingToId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [submittingReply, setSubmittingReply] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
 
   // Active inline edit state
   const [editingCommentId, setEditingCommentId] = useState(null);
@@ -506,6 +508,36 @@ export const CommentsSection = ({
                   )}
                 </button>
               )}
+
+              {/* Report Comment Button */}
+              {user && !isAuthor && !isDeleted && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReportTarget({
+                      id: comment._id,
+                      label: `comment by ${comment.author?.name || 'member'}`,
+                    })
+                  }
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    color: 'var(--text-muted)',
+                    fontWeight: 600,
+                    fontSize: '0.8rem',
+                    padding: '2px 4px',
+                    borderRadius: '4px',
+                  }}
+                  title="Report this comment"
+                >
+                  <Icon name="flag" size={13} />
+                  <span>Report</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -703,6 +735,14 @@ export const CommentsSection = ({
           {comments.map((comment) => renderCommentItem(comment))}
         </div>
       )}
+
+      <ReportModal
+        isOpen={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        targetType="comment"
+        targetId={reportTarget?.id}
+        targetLabel={reportTarget?.label || 'this comment'}
+      />
     </section>
   );
 };

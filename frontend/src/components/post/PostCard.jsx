@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../common/Icons';
+import { ReportModal } from '../common/ReportModal';
 import { postsApi, pollsApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 
@@ -12,6 +13,7 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
   const [isSaving, setIsSaving] = useState(false);
   const [isHelpfulVoting, setIsHelpfulVoting] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   useEffect(() => {
     setCurrentPost(post);
@@ -695,8 +697,28 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
             />
             <span>{currentPost.isSaved ? 'Saved' : 'Save'}</span>
           </button>
+
+          {/* Report Post */}
+          {user && !isPostAuthor && (
+            <button
+              className="post-action-btn"
+              onClick={() => setShowReportModal(true)}
+              title="Report this discussion"
+            >
+              <Icon name="flag" size={15} />
+              <span>Report</span>
+            </button>
+          )}
         </div>
       </div>
+
+      <ReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        targetType="post"
+        targetId={currentPost._id}
+        targetLabel={currentPost.title || 'this discussion'}
+      />
     </article>
   );
 };

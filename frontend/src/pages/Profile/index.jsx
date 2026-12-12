@@ -5,6 +5,7 @@ import { usersApi, postsApi } from '../../services/api';
 import { readAndCompressAvatar } from '../../utils/imageUpload';
 import { PostCard } from '../../components/post/PostCard';
 import { Icon } from '../../components/common/Icons';
+import { ReportModal } from '../../components/common/ReportModal';
 
 export const ProfilePage = () => {
   const { id } = useParams();
@@ -19,6 +20,7 @@ export const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [errorNotice, setErrorNotice] = useState(null);
+  const [showReportModal, setShowReportModal] = useState(false);
 
   // Edit Profile Modal State
   const [showEditModal, setShowEditModal] = useState(false);
@@ -359,6 +361,18 @@ export const ProfilePage = () => {
                   >
                     {profileData.isBlocked ? 'Unblock' : 'Block'}
                   </button>
+
+                  {currentUser && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setShowReportModal(true)}
+                      title="Report this user"
+                    >
+                      <Icon name="flag" size={14} color="#ef4444" />
+                      <span>Report</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -884,6 +898,13 @@ export const ProfilePage = () => {
           </div>
         </div>
       )}
+      <ReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        targetType="user"
+        targetId={profileData._id}
+        targetLabel={profileData.name || 'this user'}
+      />
     </div>
   );
 };

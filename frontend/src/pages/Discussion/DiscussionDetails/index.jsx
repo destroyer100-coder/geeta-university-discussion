@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { postsApi, commentsApi, pollsApi } from '../../../services/api';
 import { useAuth } from '../../../context/AuthContext';
 import { Icon } from '../../../components/common/Icons';
+import { ReportModal } from '../../../components/common/ReportModal';
 import { CommentsSection } from '../../../components/post/CommentsSection';
 
 export const DiscussionDetails = () => {
@@ -21,6 +22,7 @@ export const DiscussionDetails = () => {
   const [showResubmitModal, setShowResubmitModal] = useState(false);
   const [resubmitTitle, setResubmitTitle] = useState('');
   const [resubmitBody, setResubmitBody] = useState('');
+  const [showReportModal, setShowReportModal] = useState(false);
 
   const fetchPostAndComments = async () => {
     try {
@@ -894,10 +896,29 @@ export const DiscussionDetails = () => {
                 />
                 <span>{post.isSaved ? 'Saved' : 'Save'}</span>
               </button>
+
+              {user && !isPostAuthor && (
+                <button
+                  className="post-action-btn"
+                  onClick={() => setShowReportModal(true)}
+                  title="Report this discussion"
+                >
+                  <Icon name="flag" size={15} />
+                  <span>Report</span>
+                </button>
+              )}
             </div>
           </div>
         )}
       </article>
+
+      <ReportModal
+        isOpen={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        targetType="post"
+        targetId={post._id}
+        targetLabel={post.title || 'this discussion'}
+      />
 
       {/* Resubmit Modal (Point 5) */}
       {showResubmitModal && (
