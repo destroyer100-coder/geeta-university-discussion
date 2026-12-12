@@ -217,7 +217,7 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
               {(liveResults.users || []).slice(0, 3).map((u) => (
                 <Link
                   key={`u-${u._id}`}
-                  to={`/profile/${u._id}`}
+                  to={user?._id === u._id ? '/profile/me' : `/profile/${u._id}`}
                   onClick={() => setSearchOpen(false)}
                   className="gu-dropdown-item"
                 >
@@ -270,6 +270,15 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
                   </span>
                 </Link>
               ))}
+
+              {(liveResults.users?.length || 0) === 0 &&
+                (liveResults.communities?.length || 0) === 0 &&
+                (liveResults.events?.length || 0) === 0 &&
+                (liveResults.posts?.length || 0) === 0 && (
+                  <div style={{ padding: '10px 12px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    No quick matches found.
+                  </div>
+                )}
 
               <Link
                 to={`/search?q=${encodeURIComponent(searchQuery.trim())}`}

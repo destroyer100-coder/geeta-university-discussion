@@ -289,6 +289,27 @@ export const PostCard = ({ post, onVotePollSuccess, onPostUpdated, modPermission
                   <Icon name="checkCircle2" size={14} color="#3b82f6" />
                 </span>
               )}
+              {user && !isPostAuthor && !currentPost.isAnonymous && author._id && author.role !== 'admin' && (
+                <Link
+                  to={`/messages/${author._id}`}
+                  title={`Message ${author.name}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    color: 'var(--primary-text, var(--primary))',
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                    background: 'var(--primary-light)',
+                    border: '1px solid var(--primary-border)',
+                  }}
+                >
+                  <Icon name="messageSquare" size={11} />
+                  <span>Message</span>
+                </Link>
+              )}
               {community?.name ? (
                 <Link to={`/communities/${community.slug || community._id}`}>
                   <span className="badge badge-primary" style={{ fontSize: '0.7rem' }}>

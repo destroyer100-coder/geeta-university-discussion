@@ -538,6 +538,26 @@ export const CommentsSection = ({
                   <span>Report</span>
                 </button>
               )}
+
+              {/* Direct Message Commenter */}
+              {user && !isAuthor && !isDeleted && comment.author?._id && comment.author?.role !== 'admin' && (
+                <Link
+                  to={`/messages/${comment.author._id}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    color: 'var(--primary-text, var(--primary))',
+                    fontWeight: 600,
+                    fontSize: '0.8rem',
+                    padding: '2px 4px',
+                  }}
+                  title={`Message ${comment.author?.name || 'member'}`}
+                >
+                  <Icon name="send" size={12} />
+                  <span>Message</span>
+                </Link>
+              )}
             </div>
           )}
 
