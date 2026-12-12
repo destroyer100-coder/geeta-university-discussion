@@ -49,18 +49,16 @@ export const MessagesPage = () => {
   const loadSidebarData = async () => {
     if (!user) return;
     try {
-      const [convRes, contactRes] = await Promise.all([
+      const [convResult, contactResult] = await Promise.allSettled([
         messagesApi.getConversations(),
         messagesApi.getContacts(),
       ]);
-      if (convRes?.success) {
-        setConversations(convRes.data || []);
+      if (convResult.status === 'fulfilled' && convResult.value?.success) {
+        setConversations(convResult.value.data || []);
       }
-      if (contactRes?.success) {
-        setContacts(contactRes.data || []);
+      if (contactResult.status === 'fulfilled' && contactResult.value?.success) {
+        setContacts(contactResult.value.data || []);
       }
-    } catch {
-      // ignore transient errors
     } finally {
       setLoadingConvs(false);
     }
@@ -190,7 +188,25 @@ export const MessagesPage = () => {
 
   const filteredConversations = useMemo(() => {
     const q = contactFilter.trim().toLowerCase();
-    return conversations.filter((conv) => {
+    const list = [...conversations];
+
+    // Ensure currently open chat peer always appears in sidebar even before first message
+    if (
+      paramUserId &&
+      selectedUser &&
+      selectedUser._id === paramUserId &&
+      !list.some((c) => c.user?._id === paramUserId)
+    ) {
+      list.unshift({
+        _id: `active-${paramUserId}`,
+        user: selectedUser,
+        lastMessage: messages.length ? messages[messages.length - 1].body : 'New conversation',
+        lastMessageAt: new Date().toISOString(),
+        unreadCount: 0,
+      });
+    }
+
+    return list.filter((conv) => {
       if (!conv.user) return false;
       if (!q) return true;
       return (
@@ -198,7 +214,7 @@ export const MessagesPage = () => {
         (conv.user.department || '').toLowerCase().includes(q)
       );
     });
-  }, [conversations, contactFilter]);
+  }, [conversations, contactFilter, paramUserId, selectedUser, messages]);
 
   const otherContacts = useMemo(() => {
     const convUserIds = new Set(conversations.map((c) => c.user?._id).filter(Boolean));
@@ -267,9 +283,26 @@ export const MessagesPage = () => {
     try {
       const res = await messagesApi.send(targetId, text.trim());
       if (res.success && res.data) {
+        const sentMsg = res.data;
         setMessages((prev) =>
-          prev.some((m) => m._id === res.data._id) ? prev : [...prev, res.data]
+          prev.some((m) => m._id === sentMsg._id) ? prev : [...prev, sentMsg]
         );
+        const peerUser =
+          (sentMsg.receiver?._id === targetId ? sentMsg.receiver : null) ||
+          selectedUser || { _id: targetId, name: 'Member' };
+        setConversations((prev) => {
+          const rest = prev.filter((c) => c.user?._id !== targetId);
+          return [
+            {
+              _id: sentMsg.conversation || `conv-${targetId}`,
+              user: peerUser,
+              lastMessage: sentMsg.body,
+              lastMessageAt: sentMsg.createdAt || new Date().toISOString(),
+              unreadCount: 0,
+            },
+            ...rest,
+          ];
+        });
         setText('');
         loadSidebarData();
       }

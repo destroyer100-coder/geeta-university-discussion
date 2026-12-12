@@ -12,20 +12,27 @@ import { ERROR_CODES } from '../constants/index.js';
 export const getConversations = async (req, res, next) => {
   try {
     const userId = req.user._id;
+    const myIdStr = userId.toString();
 
     // Find all conversations involving this user where user hasn't deleted the conversation
     const conversations = await Conversation.find({
       participants: userId,
       deletedBy: { $ne: userId },
     })
-      .populate('participants', 'name avatar department role')
-      .sort({ lastMessageAt: -1 });
+      .populate('participants', 'name avatar department role isDeleted')
+      .sort({ lastMessageAt: -1 })
+      .lean();
 
-    const formatted = await Promise.all(
+    const seenPeerIds = new Set();
+    const formattedRaw = await Promise.all(
       conversations.map(async (conv) => {
-        const otherUser = conv.participants.find(
-          (p) => p._id.toString() !== userId.toString()
+        const otherUser = (conv.participants || []).find(
+          (p) => p && p._id && p._id.toString() !== myIdStr
         );
+        if (!otherUser || otherUser.isDeleted) return null;
+
+        const peerIdStr = otherUser._id.toString();
+        seenPeerIds.add(peerIdStr);
 
         // Count unread messages in this conversation for current user
         const unreadCount = await Message.countDocuments({
@@ -44,6 +51,51 @@ export const getConversations = async (req, res, next) => {
         };
       })
     );
+
+    const formatted = formattedRaw.filter(Boolean);
+
+    // Recover any direct messages whose Conversation doc is missing
+    const recentMsgs = await Message.find({
+      $or: [{ sender: userId }, { receiver: userId }],
+      deletedFor: { $ne: userId },
+    })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean();
+
+    const missingPeerLatest = new Map();
+    for (const msg of recentMsgs) {
+      const peerId =
+        msg.sender?.toString() === myIdStr ? msg.receiver?.toString() : msg.sender?.toString();
+      if (peerId && peerId !== myIdStr && !seenPeerIds.has(peerId) && !missingPeerLatest.has(peerId)) {
+        missingPeerLatest.set(peerId, msg);
+      }
+    }
+
+    if (missingPeerLatest.size > 0) {
+      const peers = await User.find({
+        _id: { $in: Array.from(missingPeerLatest.keys()) },
+        isDeleted: { $ne: true },
+      })
+        .select('name avatar department role')
+        .lean();
+
+      for (const peer of peers) {
+        const msg = missingPeerLatest.get(peer._id.toString());
+        if (!msg) continue;
+        formatted.push({
+          _id: msg.conversation || `msg-${peer._id}`,
+          user: maskAdminUser(peer),
+          lastMessage: msg.body,
+          lastMessageAt: msg.createdAt,
+          unreadCount: 0,
+        });
+      }
+
+      formatted.sort(
+        (a, b) => new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime()
+      );
+    }
 
     res.json({ success: true, data: formatted });
   } catch (error) {
