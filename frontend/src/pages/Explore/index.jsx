@@ -52,7 +52,15 @@ export const ExplorePage = ({ onOpenCreatePost }) => {
     }).catch(() => {});
 
     usersApi.getAll().then((res) => {
-      if (res?.success) setPeople(res.data || []);
+      if (res?.success) {
+        const list = res.data || [];
+        setPeople(list);
+        const nextMap = {};
+        list.forEach((p) => {
+          if (p._id) nextMap[p._id] = Boolean(p.isFollowing);
+        });
+        setFollowingMap(nextMap);
+      }
     }).catch(() => {});
 
     eventsApi.getAll().then((res) => {
@@ -84,12 +92,16 @@ export const ExplorePage = ({ onOpenCreatePost }) => {
       return;
     }
     const id = person._id;
-    const next = !followingMap[id];
-    setFollowingMap((prev) => ({ ...prev, [id]: next }));
+    const prevState = Boolean(followingMap[id]);
+    setFollowingMap((prev) => ({ ...prev, [id]: !prevState }));
     try {
-      await usersApi.toggleFollow('user', id);
-    } catch {
-      setFollowingMap((prev) => ({ ...prev, [id]: !next }));
+      const res = await usersApi.toggleFollow('user', id);
+      if (res?.success) {
+        setFollowingMap((prev) => ({ ...prev, [id]: Boolean(res.following) }));
+      }
+    } catch (err) {
+      setFollowingMap((prev) => ({ ...prev, [id]: prevState }));
+      alert(err.message || 'Failed to update follow status.');
     }
   };
 
@@ -386,7 +398,7 @@ export const ExplorePage = ({ onOpenCreatePost }) => {
                     onClick={() => handleFollowPerson(p)}
                     style={{ borderRadius: '999px', padding: '4px 10px', fontSize: '0.73rem' }}
                   >
-                    {followingMap[p._id] ? 'Following' : 'Follow'}
+                    {followingMap[p._id] ? '✓ Following' : '+ Follow'}
                   </button>
                 </div>
               ))}

@@ -227,7 +227,10 @@ export const getUserProfile = async (req, res, next) => {
         };
       });
 
-    const followersCount = await Follow.countDocuments({ targetType: 'user', targetId: user._id });
+    const followersCount = await Follow.countDocuments({
+      targetType: 'user',
+      targetId: user._id.toString(),
+    });
     const followingCount = await Follow.countDocuments({ follower: user._id, targetType: 'user' });
 
     let isFollowing = false;
@@ -238,7 +241,7 @@ export const getUserProfile = async (req, res, next) => {
       const follow = await Follow.findOne({
         follower: req.user._id,
         targetType: 'user',
-        targetId: user._id,
+        targetId: user._id.toString(),
       });
       isFollowing = !!follow;
 
@@ -502,19 +505,48 @@ export const getSavedPosts = async (req, res, next) => {
 
 export const toggleFollow = async (req, res, next) => {
   try {
-    const { targetType, targetId } = req.body;
-    if (!targetType || !targetId) {
+    const { targetType, targetId } = req.body || {};
+    const cleanTargetId = String(targetId || '').trim();
+    if (!['user', 'community'].includes(targetType) || !/^[a-f0-9]{24}$/i.test(cleanTargetId)) {
       return res.status(400).json({
         success: false,
-        message: 'Target type and target ID required.',
-        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Missing fields.' },
+        message: 'Valid targetType (user or community) and targetId are required.',
+        error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Invalid follow target.' },
       });
+    }
+
+    if (targetType === 'user') {
+      if (cleanTargetId === req.user._id.toString()) {
+        return res.status(400).json({
+          success: false,
+          message: 'You cannot follow yourself.',
+          error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Cannot follow self.' },
+        });
+      }
+
+      const targetUser = await User.findById(cleanTargetId).select('isDeleted isSuspended role');
+      if (!targetUser || targetUser.isDeleted || targetUser.isSuspended || targetUser.role === 'admin') {
+        return res.status(404).json({
+          success: false,
+          message: 'This user cannot be followed.',
+          error: { code: ERROR_CODES.NOT_FOUND, message: 'User unavailable.' },
+        });
+      }
+
+      const isBlocked = await permissionService.isBlocked(req.user._id, cleanTargetId);
+      if (isBlocked) {
+        return res.status(403).json({
+          success: false,
+          message: 'Cannot follow due to user block settings.',
+          error: { code: ERROR_CODES.FORBIDDEN, message: 'User is blocked.' },
+        });
+      }
     }
 
     const existing = await Follow.findOne({
       follower: req.user._id,
       targetType,
-      targetId,
+      targetId: cleanTargetId,
     });
 
     let following = false;
@@ -525,7 +557,7 @@ export const toggleFollow = async (req, res, next) => {
       await Follow.create({
         follower: req.user._id,
         targetType,
-        targetId,
+        targetId: cleanTargetId,
       });
       following = true;
     }
@@ -739,7 +771,7 @@ export const getUsers = async (req, res, next) => {
       });
     }
 
-    const query = { isDeleted: { $ne: true } };
+    const query = { isDeleted: { $ne: true }, isSuspended: { $ne: true } };
     if (search != null && search !== '') {
       if (typeof search !== 'string') {
         return res.status(400).json({
@@ -801,9 +833,27 @@ export const getUsers = async (req, res, next) => {
 
     const total = await User.countDocuments(query);
 
+    let followingSet = new Set();
+    if (req.user && users.length > 0) {
+      const targetIds = users.map((u) => u._id.toString());
+      const myFollows = await Follow.find({
+        follower: req.user._id,
+        targetType: 'user',
+        targetId: { $in: targetIds },
+      })
+        .select('targetId')
+        .lean();
+      followingSet = new Set(myFollows.map((f) => String(f.targetId)));
+    }
+
+    const formattedUsers = users.map((u) => ({
+      ...u,
+      isFollowing: followingSet.has(u._id.toString()),
+    }));
+
     res.json({
       success: true,
-      data: users,
+      data: formattedUsers,
       pagination: {
         total,
         page: pageNumber,

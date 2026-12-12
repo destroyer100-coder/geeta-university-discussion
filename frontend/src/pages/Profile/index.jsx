@@ -130,7 +130,12 @@ export const ProfilePage = () => {
       } else {
         const res = await usersApi.block(profileData._id);
         if (res.success) {
-          setProfileData((prev) => ({ ...prev, isBlocked: true }));
+          setProfileData((prev) => ({
+            ...prev,
+            isBlocked: true,
+            isFollowing: false,
+            followersCount: prev.isFollowing ? Math.max(0, prev.followersCount - 1) : prev.followersCount,
+          }));
           alert('User blocked. They can no longer interact with your discussions or message you.');
         }
       }

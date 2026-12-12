@@ -25,6 +25,11 @@ export const PeoplePage = () => {
       const res = await usersApi.getAll(params);
       if (res.success && Array.isArray(res.data)) {
         setPeople(res.data);
+        const nextMap = {};
+        res.data.forEach((p) => {
+          if (p._id) nextMap[p._id] = Boolean(p.isFollowing);
+        });
+        setFollowingMap(nextMap);
       } else {
         setPeople([]);
       }
@@ -38,7 +43,7 @@ export const PeoplePage = () => {
 
   useEffect(() => {
     fetchPeople();
-  }, [searchQuery, roleFilter]);
+  }, [searchQuery, roleFilter, user?._id]);
 
   const toggleFollow = async (person) => {
     if (!user) {
@@ -46,15 +51,18 @@ export const PeoplePage = () => {
       return;
     }
     const key = person._id || person.email;
-    const isNowFollowing = !followingMap[key];
-    setFollowingMap((prev) => ({ ...prev, [key]: isNowFollowing }));
+    const prevState = Boolean(followingMap[key]);
+    setFollowingMap((prev) => ({ ...prev, [key]: !prevState }));
 
     if (person._id) {
       try {
-        await usersApi.toggleFollow('user', person._id);
+        const res = await usersApi.toggleFollow('user', person._id);
+        if (res?.success) {
+          setFollowingMap((prev) => ({ ...prev, [key]: Boolean(res.following) }));
+        }
       } catch (err) {
-        setFollowingMap((prev) => ({ ...prev, [key]: !isNowFollowing }));
-        console.warn('Failed to persist follow:', err.message);
+        setFollowingMap((prev) => ({ ...prev, [key]: prevState }));
+        alert(err.message || 'Failed to update follow status.');
       }
     }
   };
