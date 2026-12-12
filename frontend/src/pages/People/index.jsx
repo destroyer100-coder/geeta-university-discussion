@@ -92,7 +92,7 @@ export const PeoplePage = () => {
         {/* Tabs & Search */}
         <div className="card" style={{ padding: '14px 16px', marginBottom: '18px' }}>
           <div className="gu-pill-tabs" style={{ marginBottom: '12px' }}>
-            {['All', 'Student', 'Faculty', 'Admin'].map((role) => (
+            {['All', 'Student', 'Faculty'].map((role) => (
               <button
                 key={role}
                 type="button"
@@ -276,7 +276,7 @@ export const PeoplePage = () => {
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
             >
-              {['All', 'Student', 'Faculty', 'Admin'].map((r) => (
+              {['All', 'Student', 'Faculty'].map((r) => (
                 <option key={r} value={r}>{r === 'All' ? 'All Roles' : r}</option>
               ))}
             </select>

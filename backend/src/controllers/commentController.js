@@ -3,6 +3,7 @@ import { Post } from '../models/Post.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { permissionService } from '../services/permissionService.js';
 import { notificationService } from '../services/notificationService.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import { CONTENT_STATUS, AUDIT_ACTIONS, ERROR_CODES, DELEGATED_PERMISSIONS } from '../constants/index.js';
 
 export const getComments = async (req, res, next) => {
@@ -77,6 +78,7 @@ export const getComments = async (req, res, next) => {
 
       return {
         ...c,
+        author: maskAdminUser(c.author),
         body: isDeleted && !isAuthor ? '[Comment removed by moderation or author]' : c.body,
         likesCount: (c.likes || []).length,
         helpfulCount: (c.helpfulVotes || []).length,

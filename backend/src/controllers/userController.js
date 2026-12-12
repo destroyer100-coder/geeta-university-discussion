@@ -16,6 +16,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { AdminRequest } from '../models/AdminRequest.js';
 import { permissionService } from '../services/permissionService.js';
 import { isValidSafeUrl } from '../utils/linkSafety.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import { UPLOAD_DIR } from '../config/env.js';
 import { ERROR_CODES, AUDIT_ACTIONS, VISIBILITY, CONTENT_STATUS } from '../constants/index.js';
 
@@ -138,6 +139,7 @@ export const getUserProfile = async (req, res, next) => {
 
         return {
           ...post,
+          author: maskAdminUser(post.author),
           likesCount: (post.likes || []).length,
           savesCount: (post.saves || []).length,
           helpfulCount: (post.helpfulVotes || []).length,
@@ -247,10 +249,12 @@ export const getUserProfile = async (req, res, next) => {
       isMuted = !!mute;
     }
 
+    const safeUser = maskAdminUser(user);
+
     res.json({
       success: true,
       data: {
-        ...user.toObject(),
+        ...safeUser,
         posts,
         comments,
         communities: userCommunities,
@@ -476,6 +480,7 @@ export const getSavedPosts = async (req, res, next) => {
 
         return {
           ...post,
+          author: maskAdminUser(post.author),
           likesCount: (post.likes || []).length,
           savesCount: (post.saves || []).length,
           helpfulCount: (post.helpfulVotes || []).length,
@@ -760,7 +765,18 @@ export const getUsers = async (req, res, next) => {
     }
     if (department && department !== 'All') query.department = department;
     if (year && year !== 'All') query.year = year;
-    if (role && role !== 'All') query.role = role;
+    if (role && role !== 'All') {
+      if (role.toLowerCase() === 'admin') {
+        return res.json({
+          success: true,
+          data: [],
+          pagination: { total: 0, page: pageNumber, limit: pageSize, pages: 0 },
+        });
+      }
+      query.role = role;
+    } else {
+      query.role = { $ne: 'admin' };
+    }
 
     // Filter blocked users if authenticated.
     if (req.user) {

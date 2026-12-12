@@ -4,6 +4,7 @@ import { Post } from '../models/Post.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { permissionService } from '../services/permissionService.js';
 import { notificationService } from '../services/notificationService.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import {
   COMMUNITY_MEMBER_ROLES,
   AUDIT_ACTIONS,
@@ -196,8 +197,8 @@ export const getCommunities = async (req, res, next) => {
       ...query,
       ...visibilityFilter,
     })
-      .populate('owner', 'name avatar department')
-      .populate('moderators', 'name avatar')
+      .populate('owner', 'name avatar department role')
+      .populate('moderators', 'name avatar role')
       .sort(sortOption);
 
     // Enrich with membership & moderation flags for CommunityList / Settings
@@ -223,8 +224,11 @@ export const getCommunities = async (req, res, next) => {
           }
         }
 
+        const plainComm = comm.toObject();
         return {
-          ...comm.toObject(),
+          ...plainComm,
+          owner: maskAdminUser(plainComm.owner),
+          moderators: (plainComm.moderators || []).map(maskAdminUser),
           isCurrentUserMember: isMember,
           currentUserRole: userRole,
           currentUserMembershipStatus: membershipStatus,
@@ -325,10 +329,13 @@ export const getCommunityById = async (req, res, next) => {
           manageRules: false,
         };
 
+    const plainCommunity = community.toObject();
     res.json({
       success: true,
       data: {
-        ...community.toObject(),
+        ...plainCommunity,
+        owner: maskAdminUser(plainCommunity.owner),
+        moderators: (plainCommunity.moderators || []).map(maskAdminUser),
         postCount,
         memberCount,
         currentUserMembership: userMembership,
@@ -860,9 +867,15 @@ export const getCommunityMembers = async (req, res, next) => {
 
     const members = await CommunityMember.find({ community: community._id, status: 'active' })
       .populate('user', memberFields)
-      .sort({ role: 1 });
+      .sort({ role: 1 })
+      .lean();
 
-    res.json({ success: true, count: members.length, data: members });
+    const safeMembers = members.map((m) => ({
+      ...m,
+      user: maskAdminUser(m.user),
+    }));
+
+    res.json({ success: true, count: safeMembers.length, data: safeMembers });
   } catch (error) {
     next(error);
   }

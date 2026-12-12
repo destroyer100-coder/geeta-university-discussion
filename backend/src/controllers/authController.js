@@ -12,6 +12,7 @@ import {
   UNIVERSITY_EMAIL_DOMAINS,
 } from '../config/env.js';
 import { sendVerificationEmail } from '../services/emailService.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 
 const googleClient = GOOGLE_CLIENT_ID ? new OAuth2Client(GOOGLE_CLIENT_ID) : null;
 
@@ -29,18 +30,21 @@ const isUniversityEmail = (email) => {
   return UNIVERSITY_EMAIL_DOMAINS.some((allowedDomain) => domain === allowedDomain);
 };
 
-const publicUser = (user) => ({
-  _id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  verified: EMAIL_VERIFICATION_REQUIRED ? Boolean(user.verified && user.emailVerifiedAt) : Boolean(user.verified),
-  isSuspended: Boolean(user.isSuspended),
-  department: user.department,
-  year: user.year,
-  avatar: user.avatar,
-  bio: user.bio,
-});
+const publicUser = (user) => {
+  const masked = maskAdminUser(user);
+  return {
+    _id: masked._id,
+    name: masked.name,
+    email: masked.email,
+    role: masked.role,
+    verified: EMAIL_VERIFICATION_REQUIRED ? Boolean(user.verified && user.emailVerifiedAt) : Boolean(masked.verified),
+    isSuspended: Boolean(user.isSuspended),
+    department: masked.department,
+    year: masked.year,
+    avatar: masked.avatar,
+    bio: masked.bio,
+  };
+};
 
 const isBootstrapAdmin = (email) => ADMIN_EMAILS.includes(normalizeEmail(email));
 

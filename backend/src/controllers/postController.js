@@ -14,6 +14,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { permissionService } from '../services/permissionService.js';
 import { notificationService } from '../services/notificationService.js';
 import { isValidSafeUrl } from '../utils/linkSafety.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import { UPLOAD_DIR } from '../config/env.js';
 import {
   CONTENT_STATUS,
@@ -376,7 +377,7 @@ export const getPosts = async (req, res, next) => {
         return {
           ...post,
           author: canViewIdentity
-            ? post.author
+            ? maskAdminUser(post.author)
             : { name: 'Anonymous', avatar: null },
           likesCount: (post.likes || []).length,
           savesCount: (post.saves || []).length,
@@ -524,7 +525,7 @@ export const getPostById = async (req, res, next) => {
         author:
           post.isAnonymous && !isAuthor && !isModOrAdmin
             ? { name: 'Anonymous', avatar: null }
-            : post.author,
+            : maskAdminUser(post.author),
         likesCount: (post.likes || []).length,
         savesCount: (post.saves || []).length,
         helpfulCount: (post.helpfulVotes || []).length,

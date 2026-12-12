@@ -1,11 +1,18 @@
 import { Notification } from '../models/Notification.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 
 export const getNotifications = async (req, res, next) => {
   try {
-    const notifications = await Notification.find({ user: req.user._id })
+    const rawNotifications = await Notification.find({ user: req.user._id })
       .populate('actor', 'name avatar department role')
       .sort({ createdAt: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
+
+    const notifications = rawNotifications.map((n) => ({
+      ...n,
+      actor: maskAdminUser(n.actor),
+    }));
 
     const unreadCount = await Notification.countDocuments({ user: req.user._id, read: false });
 
