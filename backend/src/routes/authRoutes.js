@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  contactAdminPublic,
   getMe,
   googleLogin,
   login,
@@ -29,6 +30,7 @@ router.post('/login', loginLimiter, validate(validateLogin), login);
 router.post('/google', loginLimiter, validate(validateGoogleLogin), googleLogin);
 router.post('/verify-email', verifyLimiter, validate(validateEmailVerification), verifyEmail);
 router.post('/resend-verification', resendLimiter, validate(validateResendVerification), resendVerificationEmail);
+router.post('/contact-admin', registerLimiter, contactAdminPublic);
 router.get('/me', authenticate, getMe);
 
 export default router;

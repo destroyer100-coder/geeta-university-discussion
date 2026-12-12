@@ -73,6 +73,8 @@ export const authApi = {
     request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ email, token }) }),
   resendVerificationEmail: (email) =>
     request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email }) }),
+  contactAdmin: (payload) =>
+    request('/auth/contact-admin', { method: 'POST', body: JSON.stringify(payload) }),
   getMe: () => request('/auth/me'),
 };
 
@@ -198,6 +200,15 @@ export const reportsApi = {
 
 export const platformApi = {
   getPublicConfig: () => request('/platform'),
+};
+
+export const messagesApi = {
+  getConversations: () => request('/messages/conversations'),
+  getWithUser: (userId) => request(`/messages/with/${userId}`),
+  send: (receiverId, body) =>
+    request('/messages', { method: 'POST', body: JSON.stringify({ receiverId, body }) }),
+  deleteForMe: (id) => request(`/messages/${id}/me`, { method: 'DELETE' }),
+  deleteForEveryone: (id) => request(`/messages/${id}/everyone`, { method: 'DELETE' }),
 };
 
 export const adminApi = {

@@ -1,7 +1,9 @@
+import mongoose from 'mongoose';
 import { Message } from '../models/Message.js';
 import { Conversation } from '../models/Conversation.js';
 import { User } from '../models/User.js';
 import { permissionService } from '../services/permissionService.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import { ERROR_CODES } from '../constants/index.js';
 
 export const getConversations = async (req, res, next) => {
@@ -13,7 +15,7 @@ export const getConversations = async (req, res, next) => {
       participants: userId,
       deletedBy: { $ne: userId },
     })
-      .populate('participants', 'name email avatar department role')
+      .populate('participants', 'name avatar department role')
       .sort({ lastMessageAt: -1 });
 
     const formatted = await Promise.all(
@@ -32,7 +34,7 @@ export const getConversations = async (req, res, next) => {
 
         return {
           _id: conv._id,
-          user: otherUser,
+          user: maskAdminUser(otherUser),
           lastMessage: conv.lastMessage,
           lastMessageAt: conv.lastMessageAt,
           unreadCount,
@@ -51,6 +53,10 @@ export const getMessagesWithUser = async (req, res, next) => {
     const { userId: otherUserId } = req.params;
     const currentUserId = req.user._id;
 
+    if (!mongoose.Types.ObjectId.isValid(otherUserId)) {
+      return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+    }
+
     // Find conversation
     const conversation = await Conversation.findOne({
       participants: { $all: [currentUserId, otherUserId] },
@@ -64,9 +70,10 @@ export const getMessagesWithUser = async (req, res, next) => {
       conversation: conversation._id,
       deletedFor: { $ne: currentUserId },
     })
-      .populate('sender', 'name avatar')
-      .populate('receiver', 'name avatar')
-      .sort({ createdAt: 1 });
+      .populate('sender', 'name avatar role')
+      .populate('receiver', 'name avatar role')
+      .sort({ createdAt: 1 })
+      .lean();
 
     // Mark unread messages as read
     await Message.updateMany(
@@ -74,7 +81,13 @@ export const getMessagesWithUser = async (req, res, next) => {
       { read: true }
     );
 
-    res.json({ success: true, data: messages });
+    const maskedMessages = messages.map((msg) => ({
+      ...msg,
+      sender: maskAdminUser(msg.sender),
+      receiver: maskAdminUser(msg.receiver),
+    }));
+
+    res.json({ success: true, data: maskedMessages });
   } catch (error) {
     next(error);
   }
@@ -83,11 +96,32 @@ export const getMessagesWithUser = async (req, res, next) => {
 export const sendMessage = async (req, res, next) => {
   try {
     const { receiverId, body } = req.body;
-    if (!receiverId || !body || body.trim().length === 0) {
+    const cleanBody = typeof body === 'string' ? body.trim() : '';
+    if (!receiverId || !cleanBody) {
       return res.status(400).json({
         success: false,
         message: 'Receiver and non-empty message body are required.',
         error: { code: ERROR_CODES.VALIDATION_ERROR, message: 'Receiver and body required.' },
+      });
+    }
+    if (cleanBody.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        message: 'Message cannot exceed 2000 characters.',
+      });
+    }
+    if (!mongoose.Types.ObjectId.isValid(receiverId)) {
+      return res.status(400).json({ success: false, message: 'Invalid recipient ID.' });
+    }
+    if (receiverId.toString() === req.user._id.toString()) {
+      return res.status(400).json({ success: false, message: 'You cannot send a message to yourself.' });
+    }
+
+    const recipient = await User.findById(receiverId).select('isDeleted isSuspended role');
+    if (!recipient || recipient.isDeleted || recipient.isSuspended || recipient.role === 'admin') {
+      return res.status(404).json({
+        success: false,
+        message: 'Recipient is not available for direct messaging.',
       });
     }
 
@@ -109,12 +143,12 @@ export const sendMessage = async (req, res, next) => {
     if (!conversation) {
       conversation = await Conversation.create({
         participants: [req.user._id, receiverId],
-        lastMessage: body.trim(),
+        lastMessage: cleanBody,
         lastMessageAt: new Date(),
         deletedBy: [],
       });
     } else {
-      conversation.lastMessage = body.trim();
+      conversation.lastMessage = cleanBody;
       conversation.lastMessageAt = new Date();
       // If previously deleted by either user, restore it
       conversation.deletedBy = conversation.deletedBy.filter(
@@ -127,16 +161,24 @@ export const sendMessage = async (req, res, next) => {
       conversation: conversation._id,
       sender: req.user._id,
       receiver: receiverId,
-      body: body.trim(),
+      body: cleanBody,
       read: false,
       deletedFor: [],
     });
 
     const populated = await Message.findById(message._id)
-      .populate('sender', 'name avatar')
-      .populate('receiver', 'name avatar');
+      .populate('sender', 'name avatar role')
+      .populate('receiver', 'name avatar role')
+      .lean();
 
-    res.status(201).json({ success: true, data: populated });
+    res.status(201).json({
+      success: true,
+      data: {
+        ...populated,
+        sender: maskAdminUser(populated.sender),
+        receiver: maskAdminUser(populated.receiver),
+      },
+    });
   } catch (error) {
     next(error);
   }

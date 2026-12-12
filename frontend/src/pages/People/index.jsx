@@ -211,6 +211,9 @@ export const PeoplePage = () => {
                         >
                           {isFollowing ? '✓ Following' : '+ Follow'}
                         </button>
+                        <Link to={`/messages/${person._id}`} className="btn btn-secondary btn-sm">
+                          Message
+                        </Link>
                         <Link to={profileLink} className="btn btn-outline btn-sm">
                           Profile
                         </Link>

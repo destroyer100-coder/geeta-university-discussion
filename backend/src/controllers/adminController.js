@@ -147,12 +147,18 @@ export const getAdminUsers = async (req, res, next) => {
     }
 
     const users = await User.find(query)
-      .select('name email role department year verified isSuspended suspendedReason suspendedAt isDeleted deletedAt avatar createdAt')
+      .select('name email role department year verified isSuspended suspendedReason suspendedAt isDeleted deletedAt avatar createdAt +passwordHash +googleId')
       .sort({ createdAt: -1 })
       .limit(150)
       .lean();
 
-    return res.json({ success: true, data: users });
+    const formattedUsers = users.map(({ passwordHash, googleId, ...rest }) => ({
+      ...rest,
+      hasPassword: Boolean(passwordHash),
+      hasGoogle: Boolean(googleId),
+    }));
+
+    return res.json({ success: true, data: formattedUsers });
   } catch (error) {
     next(error);
   }

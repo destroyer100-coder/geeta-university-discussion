@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth, DEMO_ACCOUNTS } from '../../context/AuthContext';
+import { ContactAdminModal } from '../../components/common/ContactAdminModal';
 import './Login.css';
 
 const REMEMBERED_EMAIL_KEY = 'gu_remembered_email';
@@ -56,6 +57,8 @@ export const LoginPage = () => {
   const [errorCode, setErrorCode] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showContactAdmin, setShowContactAdmin] = useState(false);
+  const [contactDefaultType, setContactDefaultType] = useState('password_reset');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -85,9 +88,9 @@ export const LoginPage = () => {
 
   const handleForgotPassword = () => {
     setError('');
-    setNotice(
-      'Password reset is managed by University IT. Contact support or verify your @geeta.edu.in account if needed.'
-    );
+    setNotice('');
+    setContactDefaultType('password_reset');
+    setShowContactAdmin(true);
   };
 
   useEffect(() => {
@@ -430,7 +433,26 @@ export const LoginPage = () => {
               Create an Account
               <ArrowRight size={15} aria-hidden="true" />
             </Link>
+            <div style={{ marginTop: '6px' }}>
+              <button
+                type="button"
+                className="login-forgot-btn"
+                onClick={() => {
+                  setContactDefaultType('other');
+                  setShowContactAdmin(true);
+                }}
+              >
+                Having trouble signing in? Contact Platform Admin
+              </button>
+            </div>
           </div>
+
+          <ContactAdminModal
+            isOpen={showContactAdmin}
+            onClose={() => setShowContactAdmin(false)}
+            defaultType={contactDefaultType}
+            defaultEmail={email}
+          />
 
           {import.meta.env.DEV && (
             <details className="login-dev-box">

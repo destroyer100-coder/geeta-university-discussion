@@ -343,6 +343,17 @@ export const ProfilePage = () => {
                     {profileData.isFollowing ? '✓ Following' : '+ Follow'}
                   </button>
 
+                  {currentUser && profileData.role !== 'admin' && (
+                    <Link
+                      to={`/messages/${profileData._id}`}
+                      className="btn btn-secondary btn-sm"
+                      style={{ fontWeight: 600 }}
+                    >
+                      <Icon name="messageSquare" size={14} />
+                      <span>Message</span>
+                    </Link>
+                  )}
+
                   <button
                     className="btn btn-secondary btn-sm"
                     onClick={handleToggleMute}

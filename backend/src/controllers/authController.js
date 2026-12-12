@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { User } from '../models/User.js';
+import { AdminRequest } from '../models/AdminRequest.js';
 import {
   ADMIN_EMAILS,
   EMAIL_VERIFICATION_REQUIRED,
@@ -332,6 +333,47 @@ export const googleLogin = async (req, res, next) => {
       success: true,
       token: generateToken(user._id),
       user: publicUser(user),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const contactAdminPublic = async (req, res, next) => {
+  try {
+    const contactEmail = normalizeEmail(req.body?.email);
+    const allowedTypes = ['email_change', 'role_upgrade', 'password_reset', 'other'];
+    const type = allowedTypes.includes(req.body?.type) ? req.body.type : 'password_reset';
+    const requestedValue = String(req.body?.requestedValue || '').trim().slice(0, 254);
+    const message = String(req.body?.message || '').trim().slice(0, 1000);
+
+    if (!contactEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid email address so Admin can contact or locate your account.',
+      });
+    }
+    if (!message && !requestedValue) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please describe the issue or request.',
+      });
+    }
+
+    const matchingUser = await User.findOne({ email: contactEmail }).select('_id');
+
+    await AdminRequest.create({
+      user: matchingUser ? matchingUser._id : null,
+      contactEmail,
+      type,
+      requestedValue,
+      message,
+      status: 'pending',
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: 'Your request has been sent to Platform Admin for review.',
     });
   } catch (error) {
     next(error);

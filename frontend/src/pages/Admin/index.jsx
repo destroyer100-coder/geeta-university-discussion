@@ -7,7 +7,10 @@ import {
   Calendar,
   Check,
   Edit3,
+  Eye,
+  EyeOff,
   Flag,
+  Key,
   Lock,
   Megaphone,
   MessageSquare,
@@ -73,6 +76,8 @@ export const AdminPage = () => {
   const [userStatusFilter, setUserStatusFilter] = useState('active');
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(true);
+  const [showEditPwd, setShowEditPwd] = useState(true);
   const [newUserForm, setNewUserForm] = useState({
     name: '',
     email: '',
@@ -296,12 +301,22 @@ export const AdminPage = () => {
 
   const stats = overview?.stats || {};
 
+  const generateTempPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    let suffix = '';
+    for (let i = 0; i < 8; i += 1) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return `GU@${suffix}`;
+  };
+
   const handleCreateUser = async (e) => {
     e.preventDefault();
     try {
+      const createdPwd = newUserForm.password;
       const res = await adminApi.createUser(newUserForm);
       if (res.success) {
-        notify('success', `User ${res.data.email} created.`);
+        notify('success', `User ${res.data.email} created with password: ${createdPwd}`);
         setShowCreateUser(false);
         setNewUserForm({
           name: '',
@@ -353,7 +368,12 @@ export const AdminPage = () => {
       }
       const res = await adminApi.updateUser(editingUser._id, payload);
       if (res.success) {
-        notify('success', `Updated ${res.data.name}.`);
+        notify(
+          'success',
+          payload.newPassword
+            ? `Updated ${res.data.name}. New password set: ${payload.newPassword}`
+            : `Updated ${res.data.name}.`
+        );
         setEditingUser(null);
         loadUsers();
         loadOverview();
@@ -706,15 +726,33 @@ export const AdminPage = () => {
                   onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
                   required
                 />
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Temporary Password (min 8 chars) *"
-                  minLength={8}
-                  value={newUserForm.password}
-                  onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
-                  required
-                />
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <input
+                    type={showNewPwd ? 'text' : 'password'}
+                    className="form-control"
+                    placeholder="Temporary Password (min 8 chars) *"
+                    minLength={8}
+                    value={newUserForm.password}
+                    onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setShowNewPwd((prev) => !prev)}
+                    title={showNewPwd ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setNewUserForm({ ...newUserForm, password: generateTempPassword() })}
+                    title="Generate random password"
+                  >
+                    <Key size={14} />
+                  </button>
+                </div>
                 <select
                   className="form-control"
                   value={newUserForm.role}
@@ -802,14 +840,37 @@ export const AdminPage = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Reset Password (optional)</label>
-                  <input
-                    type="password"
-                    className="form-control"
-                    placeholder="Leave blank to keep unchanged"
-                    value={editUserForm.newPassword}
-                    onChange={(e) => setEditUserForm({ ...editUserForm, newPassword: e.target.value })}
-                  />
+                  <label className="form-label">
+                    Set / Reset Password ({editingUser.hasPassword ? 'Password currently set' : 'Google SSO only'})
+                  </label>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    <input
+                      type={showEditPwd ? 'text' : 'password'}
+                      className="form-control"
+                      placeholder="Leave blank to keep existing password"
+                      value={editUserForm.newPassword}
+                      onChange={(e) => setEditUserForm({ ...editUserForm, newPassword: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setShowEditPwd((prev) => !prev)}
+                      title={showEditPwd ? 'Hide password' : 'Show password'}
+                    >
+                      {showEditPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setEditUserForm({ ...editUserForm, newPassword: generateTempPassword() })}
+                      title="Generate random password"
+                    >
+                      <Key size={14} />
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '3px' }}>
+                    Existing passwords are encrypted (bcrypt). Generate or enter a new password to change it.
+                  </div>
                 </div>
                 <div>
                   <label className="form-label">Department</label>
@@ -890,6 +951,9 @@ export const AdminPage = () => {
                       <strong style={{ fontSize: '0.92rem' }}>{u.name}</strong>
                       <span className={`badge ${u.role === 'admin' ? 'badge-warning' : u.role === 'faculty' ? 'badge-primary' : 'badge-muted'}`} style={{ textTransform: 'capitalize' }}>
                         {u.role}
+                      </span>
+                      <span className={`badge ${u.hasPassword ? 'badge-success' : 'badge-muted'}`}>
+                        {u.hasPassword ? 'Password Set' : 'Google Only'}
                       </span>
                       {u.isSuspended && <span className="badge badge-danger">Suspended</span>}
                       {u.isDeleted && <span className="badge badge-danger">Deleted</span>}

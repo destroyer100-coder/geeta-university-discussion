@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { ContactAdminModal } from '../../components/common/ContactAdminModal';
 
 export const RegisterPage = () => {
   const { register } = useAuth();
@@ -16,6 +17,7 @@ export const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showContactAdmin, setShowContactAdmin] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -173,8 +175,33 @@ export const RegisterPage = () => {
 
         <div style={{ textAlign: 'center', marginTop: '14px', fontSize: '0.84rem' }}>
           Already registered? <Link to="/login" style={{ color: 'var(--primary-text, var(--primary))', fontWeight: 600 }}>Sign In</Link>
+          <div style={{ marginTop: '6px' }}>
+            <button
+              type="button"
+              onClick={() => setShowContactAdmin(true)}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                color: 'var(--primary-text, var(--primary))',
+                textDecoration: 'underline',
+                cursor: 'pointer',
+              }}
+            >
+              Problem creating an account? Contact Platform Admin
+            </button>
+          </div>
         </div>
       </div>
+
+      <ContactAdminModal
+        isOpen={showContactAdmin}
+        onClose={() => setShowContactAdmin(false)}
+        defaultType="other"
+        defaultEmail={formData.email}
+      />
     </div>
   );
 };

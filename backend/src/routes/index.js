@@ -12,6 +12,7 @@ import reportRoutes from './reportRoutes.js';
 import postRequestRoutes from './postRequestRoutes.js';
 import userRoutes from './userRoutes.js';
 import adminRoutes from './adminRoutes.js';
+import messageRoutes from './messageRoutes.js';
 import { getPlatformPublicConfig } from '../controllers/adminController.js';
 
 const router = express.Router();
@@ -28,6 +29,7 @@ router.use('/search', searchRoutes);
 router.use('/reports', reportRoutes);
 router.use('/post-requests', postRequestRoutes);
 router.use('/users', userRoutes);
+router.use('/messages', messageRoutes);
 router.use('/admin', adminRoutes);
 router.get('/platform', getPlatformPublicConfig);
 
