@@ -204,6 +204,7 @@ export const platformApi = {
 
 export const messagesApi = {
   getConversations: () => request('/messages/conversations'),
+  getContacts: () => request('/messages/contacts'),
   getWithUser: (userId) => request(`/messages/with/${userId}`),
   send: (receiverId, body) =>
     request('/messages', { method: 'POST', body: JSON.stringify({ receiverId, body }) }),

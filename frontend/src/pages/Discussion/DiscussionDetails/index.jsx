@@ -486,20 +486,35 @@ export const DiscussionDetails = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <img
-              src={
-                author.avatar ||
-                'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'
-              }
-              alt={author.name}
-              style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover' }}
-            />
+            <Link to={post.isAnonymous || !author._id ? '#' : `/profile/${author._id}`}>
+              <img
+                src={
+                  author.avatar ||
+                  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'
+                }
+                alt={author.name}
+                style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'cover' }}
+              />
+            </Link>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontWeight: 800, fontSize: '1rem' }}>
+                <Link
+                  to={post.isAnonymous || !author._id ? '#' : `/profile/${author._id}`}
+                  style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-main)' }}
+                >
                   {post.isAnonymous ? 'Anonymous Geeta Member' : author.name}
-                </span>
+                </Link>
                 {author.verified && <Icon name="checkCircle2" size={16} color="#3b82f6" />}
+                {user && !isPostAuthor && !post.isAnonymous && author._id && author.role !== 'admin' && (
+                  <Link
+                    to={`/messages/${author._id}`}
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '2px 9px', fontSize: '0.72rem' }}
+                  >
+                    <Icon name="messageSquare" size={12} />
+                    <span>Message</span>
+                  </Link>
+                )}
                 {community.name ? (
                   <Link to={`/communities/${community.slug || community._id}`}>
                     <span className="badge badge-primary">{community.name}</span>

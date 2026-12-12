@@ -346,10 +346,10 @@ export const ProfilePage = () => {
                   {currentUser && profileData.role !== 'admin' && (
                     <Link
                       to={`/messages/${profileData._id}`}
-                      className="btn btn-secondary btn-sm"
-                      style={{ fontWeight: 600 }}
+                      className="btn btn-primary"
+                      style={{ fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                     >
-                      <Icon name="messageSquare" size={14} />
+                      <Icon name="messageSquare" size={15} />
                       <span>Message</span>
                     </Link>
                   )}

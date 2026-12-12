@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { Message } from '../models/Message.js';
 import { Conversation } from '../models/Conversation.js';
 import { User } from '../models/User.js';
+import { Follow } from '../models/Follow.js';
+import { Block } from '../models/Block.js';
 import { permissionService } from '../services/permissionService.js';
 import { maskAdminUser } from '../utils/maskAdmin.js';
 import { emitToUser } from '../config/socket.js';
@@ -44,6 +46,68 @@ export const getConversations = async (req, res, next) => {
     );
 
     res.json({ success: true, data: formatted });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getContacts = async (req, res, next) => {
+  try {
+    const userId = req.user._id;
+    const myIdStr = userId.toString();
+
+    const [follows, blocks, conversations] = await Promise.all([
+      Follow.find({
+        targetType: 'user',
+        $or: [{ follower: userId }, { targetId: myIdStr }],
+      }).lean(),
+      Block.find({
+        $or: [{ blocker: userId }, { blocked: userId }],
+      }).lean(),
+      Conversation.find({
+        participants: userId,
+        deletedBy: { $ne: userId },
+      }).select('participants').lean(),
+    ]);
+
+    const blockedSet = new Set(
+      blocks.map((b) =>
+        b.blocker.toString() === myIdStr ? b.blocked.toString() : b.blocker.toString()
+      )
+    );
+
+    const contactIdSet = new Set();
+    follows.forEach((f) => {
+      const other =
+        f.follower.toString() === myIdStr ? f.targetId?.toString() : f.follower.toString();
+      if (other && other !== myIdStr && !blockedSet.has(other)) {
+        contactIdSet.add(other);
+      }
+    });
+    conversations.forEach((c) => {
+      (c.participants || []).forEach((p) => {
+        const pid = p.toString();
+        if (pid !== myIdStr && !blockedSet.has(pid)) {
+          contactIdSet.add(pid);
+        }
+      });
+    });
+
+    if (contactIdSet.size === 0) {
+      return res.json({ success: true, data: [] });
+    }
+
+    const contacts = await User.find({
+      _id: { $in: Array.from(contactIdSet) },
+      isDeleted: { $ne: true },
+      isSuspended: { $ne: true },
+      role: { $ne: 'admin' },
+    })
+      .select('name avatar department year role verified')
+      .sort({ name: 1 })
+      .lean();
+
+    return res.json({ success: true, data: contacts });
   } catch (error) {
     next(error);
   }
@@ -119,10 +183,16 @@ export const sendMessage = async (req, res, next) => {
     }
 
     const recipient = await User.findById(receiverId).select('isDeleted isSuspended role');
-    if (!recipient || recipient.isDeleted || recipient.isSuspended || recipient.role === 'admin') {
+    if (!recipient || recipient.isDeleted || recipient.isSuspended) {
       return res.status(404).json({
         success: false,
-        message: 'Recipient is not available for direct messaging.',
+        message: 'Recipient account is no longer active.',
+      });
+    }
+    if (recipient.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Platform Admin accounts cannot be messaged directly. Use Contact Platform Admin in Settings or Login.',
       });
     }
 

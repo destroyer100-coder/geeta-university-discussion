@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MessageCircle, Search, Send, Trash2 } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Search, Send, Trash2, Users } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { getAuthToken, messagesApi, usersApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -22,13 +22,13 @@ export const MessagesPage = () => {
   const { user } = useAuth();
 
   const [conversations, setConversations] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loadingConvs, setLoadingConvs] = useState(true);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
 
-  const [peopleSearch, setPeopleSearch] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
+  const [contactFilter, setContactFilter] = useState('');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -43,17 +43,24 @@ export const MessagesPage = () => {
   useEffect(() => {
     activePeerRef.current = paramUserId || '';
     setIsPeerTyping(false);
+    setError('');
   }, [paramUserId]);
 
-  const loadConversations = async () => {
+  const loadSidebarData = async () => {
     if (!user) return;
     try {
-      const res = await messagesApi.getConversations();
-      if (res.success) {
-        setConversations(res.data || []);
+      const [convRes, contactRes] = await Promise.all([
+        messagesApi.getConversations(),
+        messagesApi.getContacts(),
+      ]);
+      if (convRes?.success) {
+        setConversations(convRes.data || []);
+      }
+      if (contactRes?.success) {
+        setContacts(contactRes.data || []);
       }
     } catch {
-      // ignore transient poll errors
+      // ignore transient errors
     } finally {
       setLoadingConvs(false);
     }
@@ -80,7 +87,7 @@ export const MessagesPage = () => {
       return undefined;
     }
 
-    loadConversations();
+    loadSidebarData();
 
     const token = getAuthToken();
     if (!token) return undefined;
@@ -94,7 +101,7 @@ export const MessagesPage = () => {
 
     socket.on('connect', () => {
       setSocketConnected(true);
-      loadConversations();
+      loadSidebarData();
       if (activePeerRef.current) {
         loadMessages(activePeerRef.current, false);
       }
@@ -119,7 +126,7 @@ export const MessagesPage = () => {
         }
       }
 
-      loadConversations();
+      loadSidebarData();
     });
 
     socket.on('message:deleted', ({ messageId } = {}) => {
@@ -131,7 +138,7 @@ export const MessagesPage = () => {
             : m
         )
       );
-      loadConversations();
+      loadSidebarData();
     });
 
     socket.on('typing:start', ({ fromUserId } = {}) => {
@@ -160,8 +167,9 @@ export const MessagesPage = () => {
     }
 
     const fromConv = conversations.find((c) => c.user?._id === paramUserId)?.user;
-    if (fromConv) {
-      setSelectedUser(fromConv);
+    const fromContact = contacts.find((c) => c._id === paramUserId);
+    if (fromConv || fromContact) {
+      setSelectedUser(fromConv || fromContact);
     } else {
       usersApi
         .getProfile(paramUserId)
@@ -174,30 +182,36 @@ export const MessagesPage = () => {
     }
 
     loadMessages(paramUserId, true);
-  }, [paramUserId, user, conversations.length]);
-
-  useEffect(() => {
-    const q = peopleSearch.trim();
-    if (!user || !q) {
-      setSearchResults([]);
-      return undefined;
-    }
-    const timer = window.setTimeout(async () => {
-      try {
-        const res = await usersApi.getAll({ search: q, limit: 8 });
-        if (res?.success) {
-          setSearchResults((res.data || []).filter((u) => u._id !== user._id));
-        }
-      } catch {
-        setSearchResults([]);
-      }
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [peopleSearch, user]);
+  }, [paramUserId, user, conversations.length, contacts.length]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, isPeerTyping]);
+
+  const filteredConversations = useMemo(() => {
+    const q = contactFilter.trim().toLowerCase();
+    return conversations.filter((conv) => {
+      if (!conv.user) return false;
+      if (!q) return true;
+      return (
+        (conv.user.name || '').toLowerCase().includes(q) ||
+        (conv.user.department || '').toLowerCase().includes(q)
+      );
+    });
+  }, [conversations, contactFilter]);
+
+  const otherContacts = useMemo(() => {
+    const convUserIds = new Set(conversations.map((c) => c.user?._id).filter(Boolean));
+    const q = contactFilter.trim().toLowerCase();
+    return contacts.filter((c) => {
+      if (convUserIds.has(c._id)) return false;
+      if (!q) return true;
+      return (
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.department || '').toLowerCase().includes(q)
+      );
+    });
+  }, [contacts, conversations, contactFilter]);
 
   if (!user) {
     return (
@@ -207,7 +221,7 @@ export const MessagesPage = () => {
           Sign In to Message Members
         </h2>
         <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: '18px' }}>
-          Connect and chat directly with Geeta University students and faculty.
+          Connect and chat directly with your Geeta University contacts.
         </p>
         <Link to="/login" className="btn btn-primary">
           Sign In
@@ -220,8 +234,6 @@ export const MessagesPage = () => {
     if (!u?._id) return;
     setError('');
     setSelectedUser(u);
-    setPeopleSearch('');
-    setSearchResults([]);
     navigate(`/messages/${u._id}`);
   };
 
@@ -259,7 +271,7 @@ export const MessagesPage = () => {
           prev.some((m) => m._id === res.data._id) ? prev : [...prev, res.data]
         );
         setText('');
-        loadConversations();
+        loadSidebarData();
       }
     } catch (err) {
       setError(err.message || 'Failed to send message.');
@@ -288,7 +300,7 @@ export const MessagesPage = () => {
             m._id === msgId ? { ...m, isDeleted: true, body: '[Message deleted by sender]' } : m
           )
         );
-        loadConversations();
+        loadSidebarData();
       }
     } catch (err) {
       setError(err.message || 'Could not unsend message.');
@@ -298,7 +310,7 @@ export const MessagesPage = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <div className={`card messages-shell${paramUserId ? ' has-active' : ''}`}>
-        {/* Left Conversations & New Chat Sidebar */}
+        {/* Left Contacts & Conversations Sidebar */}
         <div className="messages-sidebar">
           <div className="messages-sidebar-head">
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
@@ -330,94 +342,109 @@ export const MessagesPage = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Start new chat (search people)..."
-                value={peopleSearch}
-                onChange={(e) => setPeopleSearch(e.target.value)}
+                placeholder="Filter your contacts & chats..."
+                value={contactFilter}
+                onChange={(e) => setContactFilter(e.target.value)}
                 style={{ paddingLeft: '34px', fontSize: '0.82rem' }}
               />
             </div>
-
-            {searchResults.length > 0 && (
-              <div
-                style={{
-                  marginTop: '8px',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: '10px',
-                  background: 'var(--bg-muted)',
-                  maxHeight: '200px',
-                  overflowY: 'auto',
-                }}
-              >
-                {searchResults.map((person) => (
-                  <button
-                    key={person._id}
-                    type="button"
-                    className="messages-conv-item"
-                    onClick={() => handleSelectUser(person)}
-                  >
-                    <img
-                      src={avatarFor(person)}
-                      alt={person.name}
-                      style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover' }}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {person.name}
-                      </div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        {person.department || 'Geeta University'}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="messages-conv-list">
             {loadingConvs ? (
               <div style={{ padding: '14px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                Loading conversations...
+                Loading contacts...
               </div>
-            ) : conversations.length === 0 ? (
+            ) : filteredConversations.length === 0 && otherContacts.length === 0 ? (
               <div style={{ padding: '18px 12px', textAlign: 'center', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                No conversations yet. Search a member above or click Message on any profile!
+                <div style={{ marginBottom: '10px' }}>
+                  {contactFilter
+                    ? 'No matching contacts or chats.'
+                    : 'Your chats and followed contacts will appear here.'}
+                </div>
+                <Link to="/people" className="btn btn-primary btn-sm">
+                  <Users size={13} />
+                  <span>Browse People</span>
+                </Link>
               </div>
             ) : (
-              conversations.map((conv) => {
-                const other = conv.user;
-                if (!other) return null;
-                const isActive = paramUserId === other._id;
-                return (
-                  <button
-                    key={conv._id}
-                    type="button"
-                    className={`messages-conv-item${isActive ? ' active' : ''}`}
-                    onClick={() => handleSelectUser(other)}
-                  >
-                    <img
-                      src={avatarFor(other)}
-                      alt={other.name}
-                      style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-                    />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                        <strong style={{ fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {other.name}
-                        </strong>
-                        {conv.unreadCount > 0 && (
-                          <span className="badge badge-primary" style={{ fontSize: '0.68rem' }}>
-                            {conv.unreadCount}
-                          </span>
-                        )}
+              <>
+                {filteredConversations.map((conv) => {
+                  const other = conv.user;
+                  const isActive = paramUserId === other._id;
+                  return (
+                    <button
+                      key={conv._id}
+                      type="button"
+                      className={`messages-conv-item${isActive ? ' active' : ''}`}
+                      onClick={() => handleSelectUser(other)}
+                    >
+                      <img
+                        src={avatarFor(other)}
+                        alt={other.name}
+                        style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                          <strong style={{ fontSize: '0.86rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {other.name}
+                          </strong>
+                          {conv.unreadCount > 0 && (
+                            <span className="badge badge-primary" style={{ fontSize: '0.68rem' }}>
+                              {conv.unreadCount}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {conv.lastMessage || 'Start chatting...'}
+                        </div>
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {conv.lastMessage || 'Start chatting...'}
-                      </div>
+                    </button>
+                  );
+                })}
+
+                {otherContacts.length > 0 && (
+                  <>
+                    <div
+                      style={{
+                        padding: '8px 10px 4px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      Your Contacts
                     </div>
-                  </button>
-                );
-              })
+                    {otherContacts.map((person) => {
+                      const isActive = paramUserId === person._id;
+                      return (
+                        <button
+                          key={person._id}
+                          type="button"
+                          className={`messages-conv-item${isActive ? ' active' : ''}`}
+                          onClick={() => handleSelectUser(person)}
+                        >
+                          <img
+                            src={avatarFor(person)}
+                            alt={person.name}
+                            style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                          />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <strong style={{ fontSize: '0.85rem', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {person.name}
+                            </strong>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {person.department || 'Geeta University'}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -428,11 +455,15 @@ export const MessagesPage = () => {
             <div style={{ margin: 'auto', textAlign: 'center', padding: '28px', color: 'var(--text-muted)' }}>
               <MessageCircle size={40} style={{ margin: '0 auto 10px', opacity: 0.7 }} />
               <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-main)', marginBottom: '4px' }}>
-                Select a conversation
+                Select a contact or chat
               </div>
-              <div style={{ fontSize: '0.84rem' }}>
-                Choose an existing chat or search a student/faculty member on the left.
+              <div style={{ fontSize: '0.84rem', marginBottom: '14px' }}>
+                Pick a conversation on the left, or open any member&apos;s Profile and click Message.
               </div>
+              <Link to="/people" className="btn btn-secondary btn-sm">
+                <Users size={14} />
+                <span>Find People on Campus</span>
+              </Link>
             </div>
           ) : (
             <>
@@ -442,7 +473,7 @@ export const MessagesPage = () => {
                     type="button"
                     className="btn-icon"
                     onClick={() => navigate('/messages')}
-                    aria-label="Back to conversations"
+                    aria-label="Back to contacts"
                   >
                     <ArrowLeft size={17} />
                   </button>

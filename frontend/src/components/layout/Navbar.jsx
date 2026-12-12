@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { Icon } from '../common/Icons';
 import { useAuth } from '../../context/AuthContext';
-import { notificationsApi } from '../../services/api';
+import { notificationsApi, searchApi } from '../../services/api';
 
 // Window event used by the Notifications page to keep the bell badge in sync
 // with the list after marking notifications as read.
@@ -26,12 +26,15 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
   const isDevelopment = import.meta.env.DEV;
   const [openMenu, setOpenMenu] = useState(null); // 'notifications' | 'profile' | null
   const [searchQuery, setSearchQuery] = useState('');
+  const [liveResults, setLiveResults] = useState(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationsPreview, setNotificationsPreview] = useState([]);
 
   const navigate = useNavigate();
   const location = useLocation();
   const searchInputRef = useRef(null);
+  const searchBoxRef = useRef(null);
   const navActionsRef = useRef(null);
 
   const loadNotifications = useCallback(() => {
@@ -66,7 +69,28 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
 
   useEffect(() => {
     setOpenMenu(null);
-  }, [location.pathname]);
+    setSearchOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setLiveResults(null);
+      return undefined;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await searchApi.search(q);
+        if (res?.success && res.data) {
+          setLiveResults(res.data);
+          setSearchOpen(true);
+        }
+      } catch {
+        setLiveResults(null);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -75,12 +99,16 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
         searchInputRef.current?.focus();
       } else if (e.key === 'Escape') {
         setOpenMenu(null);
+        setSearchOpen(false);
       }
     };
 
     const onMouseDown = (e) => {
       if (navActionsRef.current && !navActionsRef.current.contains(e.target)) {
         setOpenMenu(null);
+      }
+      if (searchBoxRef.current && !searchBoxRef.current.contains(e.target)) {
+        setSearchOpen(false);
       }
     };
 
@@ -94,9 +122,8 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
-    }
+    setSearchOpen(false);
+    navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
   };
 
   const handleMarkAllRead = async () => {
@@ -142,18 +169,120 @@ export const Navbar = ({ onOpenCreatePost, onOpenMobileNav, isMobileNavOpen = fa
         </Link>
 
         {/* Global Search */}
-        <form onSubmit={handleSearch} className="search-bar-wrapper">
-          <Search size={16} className="search-icon-pos" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            className="search-input"
-            placeholder="Search discussions, communities, people, events..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <span className="search-shortcut">Ctrl + K</span>
-        </form>
+        <div ref={searchBoxRef} className="search-bar-wrapper">
+          <form onSubmit={handleSearch} style={{ position: 'relative', width: '100%' }}>
+            <button
+              type="submit"
+              aria-label="Run search"
+              style={{
+                position: 'absolute',
+                left: 10,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                border: 'none',
+                background: 'transparent',
+                padding: 2,
+                display: 'inline-flex',
+                color: '#64748b',
+                cursor: 'pointer',
+              }}
+            >
+              <Search size={16} />
+            </button>
+            <input
+              ref={searchInputRef}
+              type="text"
+              className="search-input"
+              placeholder="Search discussions, communities, people, events..."
+              value={searchQuery}
+              onFocus={() => liveResults && setSearchOpen(true)}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <span className="search-shortcut">Ctrl + K</span>
+          </form>
+
+          {searchOpen && liveResults && searchQuery.trim().length >= 2 && (
+            <div
+              className="gu-dropdown-menu"
+              style={{
+                left: 0,
+                right: 0,
+                top: 'calc(100% + 6px)',
+                width: '100%',
+                maxHeight: '360px',
+                overflowY: 'auto',
+                padding: '8px',
+              }}
+            >
+              {(liveResults.users || []).slice(0, 3).map((u) => (
+                <Link
+                  key={`u-${u._id}`}
+                  to={`/profile/${u._id}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="gu-dropdown-item"
+                >
+                  <User size={14} />
+                  <span>{u.name}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Person
+                  </span>
+                </Link>
+              ))}
+              {(liveResults.communities || []).slice(0, 3).map((c) => (
+                <Link
+                  key={`c-${c._id}`}
+                  to={`/communities/${c.slug || c._id}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="gu-dropdown-item"
+                >
+                  <Users size={14} />
+                  <span>{c.name}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Community
+                  </span>
+                </Link>
+              ))}
+              {(liveResults.events || []).slice(0, 2).map((ev) => (
+                <Link
+                  key={`e-${ev._id}`}
+                  to={`/events/${ev._id}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="gu-dropdown-item"
+                >
+                  <Icon name="calendar" size={14} />
+                  <span>{ev.title}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Event
+                  </span>
+                </Link>
+              ))}
+              {(liveResults.posts || []).slice(0, 4).map((p) => (
+                <Link
+                  key={`p-${p._id}`}
+                  to={`/discussions/${p._id}`}
+                  onClick={() => setSearchOpen(false)}
+                  className="gu-dropdown-item"
+                >
+                  <MessageSquare size={14} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.title}</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    Post
+                  </span>
+                </Link>
+              ))}
+
+              <Link
+                to={`/search?q=${encodeURIComponent(searchQuery.trim())}`}
+                onClick={() => setSearchOpen(false)}
+                className="gu-dropdown-item gu-dropdown-item-accent"
+                style={{ borderTop: '1px solid var(--border-color)', marginTop: '4px', borderRadius: 0 }}
+              >
+                <Search size={14} />
+                <span>View all results for &quot;{searchQuery.trim()}&quot;</span>
+              </Link>
+            </div>
+          )}
+        </div>
 
         {/* Navigation & Actions */}
         <div className="nav-links" ref={navActionsRef}>

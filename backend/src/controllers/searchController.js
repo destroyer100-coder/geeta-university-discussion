@@ -1,9 +1,11 @@
 import { Post } from '../models/Post.js';
 import { Community } from '../models/Community.js';
 import { CommunityMember } from '../models/CommunityMember.js';
+import { Event } from '../models/Event.js';
 import { User } from '../models/User.js';
 import { Block } from '../models/Block.js';
 import { Mute } from '../models/Mute.js';
+import { maskAdminUser } from '../utils/maskAdmin.js';
 import { CONTENT_STATUS, VISIBILITY, ERROR_CODES } from '../constants/index.js';
 
 const MAX_SEARCH_LENGTH = 120;
@@ -16,7 +18,7 @@ export const globalSearch = async (req, res, next) => {
     if (q == null || q === '') {
       return res.json({
         success: true,
-        data: { posts: [], communities: [], users: [] },
+        data: { posts: [], communities: [], users: [], events: [] },
       });
     }
     if (typeof q !== 'string') {
@@ -29,7 +31,7 @@ export const globalSearch = async (req, res, next) => {
 
     const searchTerm = q.trim();
     if (!searchTerm) {
-      return res.json({ success: true, data: { posts: [], communities: [], users: [] } });
+      return res.json({ success: true, data: { posts: [], communities: [], users: [], events: [] } });
     }
     if (searchTerm.length > MAX_SEARCH_LENGTH) {
       return res.status(400).json({
@@ -79,6 +81,8 @@ export const globalSearch = async (req, res, next) => {
 
     const userQuery = {
       isDeleted: { $ne: true },
+      isSuspended: { $ne: true },
+      role: { $ne: 'admin' },
       // Public search must not allow private email addresses to be used as a user-discovery oracle.
       $or: [{ name: regex }, { department: regex }],
     };
@@ -102,23 +106,33 @@ export const globalSearch = async (req, res, next) => {
       }
     }
 
-    const [rawPosts, communities, users] = await Promise.all([
+    const [rawPosts, communities, users, events] = await Promise.all([
       Post.find(postQuery)
         .populate('author', 'name avatar department year role verified')
         .populate('community', 'name slug avatar type permissions')
+        .sort({ createdAt: -1 })
         .limit(15)
         .lean(),
 
       Community.find({
-  'permissions.visibility': { $ne: VISIBILITY.MEMBERS_ONLY },
-  $or: [{ name: regex }, { description: regex }, { slug: regex }],
-})
-  .limit(10)
-  .lean(),
+        isArchived: { $ne: true },
+        'permissions.visibility': { $ne: VISIBILITY.MEMBERS_ONLY },
+        $or: [{ name: regex }, { description: regex }, { category: regex }, { slug: regex }],
+      })
+        .limit(10)
+        .lean(),
 
       User.find(userQuery)
         .select('name avatar department year role verified bio')
         .limit(10)
+        .lean(),
+
+      Event.find({
+        $or: [{ title: regex }, { description: regex }, { venue: regex }, { category: regex }],
+      })
+        .populate('community', 'name slug')
+        .sort({ date: -1 })
+        .limit(8)
         .lean(),
     ]);
 
@@ -135,6 +149,7 @@ export const globalSearch = async (req, res, next) => {
 
       return {
         ...post,
+        author: post.isAnonymous ? { name: 'Anonymous', avatar: null } : maskAdminUser(post.author),
         likesCount: (post.likes || []).length,
         savesCount: (post.saves || []).length,
         helpfulCount: (post.helpfulVotes || []).length,
@@ -150,6 +165,7 @@ export const globalSearch = async (req, res, next) => {
         posts,
         communities,
         users,
+        events,
       },
     });
   } catch (error) {
