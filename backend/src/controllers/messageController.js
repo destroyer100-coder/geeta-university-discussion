@@ -4,6 +4,7 @@ import { Conversation } from '../models/Conversation.js';
 import { User } from '../models/User.js';
 import { permissionService } from '../services/permissionService.js';
 import { maskAdminUser } from '../utils/maskAdmin.js';
+import { emitToUser } from '../config/socket.js';
 import { ERROR_CODES } from '../constants/index.js';
 
 export const getConversations = async (req, res, next) => {
@@ -171,13 +172,18 @@ export const sendMessage = async (req, res, next) => {
       .populate('receiver', 'name avatar role')
       .lean();
 
+    const safeMessage = {
+      ...populated,
+      sender: maskAdminUser(populated.sender),
+      receiver: maskAdminUser(populated.receiver),
+    };
+
+    emitToUser(receiverId, 'message:new', safeMessage);
+    emitToUser(req.user._id, 'message:new', safeMessage);
+
     res.status(201).json({
       success: true,
-      data: {
-        ...populated,
-        sender: maskAdminUser(populated.sender),
-        receiver: maskAdminUser(populated.receiver),
-      },
+      data: safeMessage,
     });
   } catch (error) {
     next(error);
@@ -244,6 +250,13 @@ export const deleteMessageForEveryone = async (req, res, next) => {
     message.isDeleted = true;
     message.body = '[Message deleted by sender]';
     await message.save();
+
+    const payload = {
+      messageId: message._id.toString(),
+      conversationId: message.conversation?.toString() || '',
+    };
+    emitToUser(message.receiver, 'message:deleted', payload);
+    emitToUser(message.sender, 'message:deleted', payload);
 
     res.json({ success: true, message: 'Message deleted for everyone.', data: message });
   } catch (error) {

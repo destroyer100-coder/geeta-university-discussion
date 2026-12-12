@@ -1,12 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MessageCircle, Search, Send, Trash2 } from 'lucide-react';
-import { messagesApi, usersApi } from '../../services/api';
+import { io } from 'socket.io-client';
+import { getAuthToken, messagesApi, usersApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import './Messages.css';
 
+const SOCKET_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (import.meta.env.DEV
+    ? 'http://localhost:5000'
+    : 'https://geeta-university-discussion.onrender.com');
+
 const avatarFor = (u) =>
-  u?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u?.name || 'User')}`;
+  u?.avatar ||
+  `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(u?.name || 'User')}`;
 
 export const MessagesPage = () => {
   const { userId: paramUserId } = useParams();
@@ -24,8 +32,18 @@ export const MessagesPage = () => {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [isPeerTyping, setIsPeerTyping] = useState(false);
+  const [socketConnected, setSocketConnected] = useState(false);
 
   const bottomRef = useRef(null);
+  const socketRef = useRef(null);
+  const activePeerRef = useRef(paramUserId || '');
+  const typingTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    activePeerRef.current = paramUserId || '';
+    setIsPeerTyping(false);
+  }, [paramUserId]);
 
   const loadConversations = async () => {
     if (!user) return;
@@ -59,10 +77,81 @@ export const MessagesPage = () => {
   useEffect(() => {
     if (!user) {
       setLoadingConvs(false);
-      return;
+      return undefined;
     }
+
     loadConversations();
-  }, [user]);
+
+    const token = getAuthToken();
+    if (!token) return undefined;
+
+    const socket = io(SOCKET_URL, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setSocketConnected(true);
+      loadConversations();
+      if (activePeerRef.current) {
+        loadMessages(activePeerRef.current, false);
+      }
+    });
+
+    socket.on('disconnect', () => {
+      setSocketConnected(false);
+    });
+
+    socket.on('message:new', (msg) => {
+      if (!msg?._id) return;
+      const senderId = (msg.sender?._id || msg.sender || '').toString();
+      const receiverId = (msg.receiver?._id || msg.receiver || '').toString();
+      const activePeer = activePeerRef.current;
+
+      if (activePeer && (senderId === activePeer || receiverId === activePeer)) {
+        setMessages((prev) =>
+          prev.some((m) => m._id === msg._id) ? prev : [...prev, msg]
+        );
+        if (senderId === activePeer) {
+          setIsPeerTyping(false);
+        }
+      }
+
+      loadConversations();
+    });
+
+    socket.on('message:deleted', ({ messageId } = {}) => {
+      if (!messageId) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m._id === messageId
+            ? { ...m, isDeleted: true, body: '[Message deleted by sender]' }
+            : m
+        )
+      );
+      loadConversations();
+    });
+
+    socket.on('typing:start', ({ fromUserId } = {}) => {
+      if (fromUserId && fromUserId === activePeerRef.current) {
+        setIsPeerTyping(true);
+      }
+    });
+
+    socket.on('typing:stop', ({ fromUserId } = {}) => {
+      if (fromUserId && fromUserId === activePeerRef.current) {
+        setIsPeerTyping(false);
+      }
+    });
+
+    return () => {
+      socket.disconnect();
+      socketRef.current = null;
+      setSocketConnected(false);
+    };
+  }, [user?._id]);
 
   useEffect(() => {
     if (!user || !paramUserId) {
@@ -88,19 +177,6 @@ export const MessagesPage = () => {
   }, [paramUserId, user, conversations.length]);
 
   useEffect(() => {
-    if (!user || !paramUserId) return undefined;
-    const timer = window.setInterval(() => {
-      loadMessages(paramUserId, false);
-      loadConversations();
-    }, 5000);
-    return () => window.clearInterval(timer);
-  }, [user, paramUserId]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length]);
-
-  useEffect(() => {
     const q = peopleSearch.trim();
     if (!user || !q) {
       setSearchResults([]);
@@ -118,6 +194,10 @@ export const MessagesPage = () => {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [peopleSearch, user]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length, isPeerTyping]);
 
   if (!user) {
     return (
@@ -145,16 +225,39 @@ export const MessagesPage = () => {
     navigate(`/messages/${u._id}`);
   };
 
+  const handleTextChange = (e) => {
+    const val = e.target.value;
+    setText(val);
+
+    const targetId = selectedUser?._id || paramUserId;
+    if (!socketRef.current || !targetId) return;
+
+    if (val.trim()) {
+      socketRef.current.emit('typing:start', { toUserId: targetId });
+      window.clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = window.setTimeout(() => {
+        socketRef.current?.emit('typing:stop', { toUserId: targetId });
+      }, 1500);
+    } else {
+      socketRef.current.emit('typing:stop', { toUserId: targetId });
+    }
+  };
+
   const handleSend = async (e) => {
     e.preventDefault();
     const targetId = selectedUser?._id || paramUserId;
     if (!targetId || !text.trim() || sending) return;
     setSending(true);
     setError('');
+    window.clearTimeout(typingTimeoutRef.current);
+    socketRef.current?.emit('typing:stop', { toUserId: targetId });
+
     try {
       const res = await messagesApi.send(targetId, text.trim());
       if (res.success && res.data) {
-        setMessages((prev) => [...prev, res.data]);
+        setMessages((prev) =>
+          prev.some((m) => m._id === res.data._id) ? prev : [...prev, res.data]
+        );
         setText('');
         loadConversations();
       }
@@ -198,9 +301,21 @@ export const MessagesPage = () => {
         {/* Left Conversations & New Chat Sidebar */}
         <div className="messages-sidebar">
           <div className="messages-sidebar-head">
-            <h1 style={{ fontSize: '1.08rem', fontWeight: 800, marginBottom: '10px' }}>
-              Messages
-            </h1>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+              <h1 style={{ fontSize: '1.08rem', fontWeight: 800, margin: 0 }}>
+                Messages
+              </h1>
+              <span
+                style={{
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  color: socketConnected ? '#16a34a' : 'var(--text-muted)',
+                }}
+                title={socketConnected ? 'Real-time Socket.IO connected' : 'Connecting...'}
+              >
+                {socketConnected ? '● Live' : '○ Connecting'}
+              </span>
+            </div>
             <div style={{ position: 'relative' }}>
               <Search
                 size={15}
@@ -340,8 +455,8 @@ export const MessagesPage = () => {
                     <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
                       {selectedUser?.name || 'Member'}
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                      {selectedUser?.department || 'Geeta University'}
+                    <div style={{ fontSize: '0.74rem', color: isPeerTyping ? '#16a34a' : 'var(--text-muted)', fontWeight: isPeerTyping ? 700 : 400 }}>
+                      {isPeerTyping ? 'Typing...' : selectedUser?.department || 'Geeta University'}
                     </div>
                   </div>
                 </div>
@@ -420,7 +535,7 @@ export const MessagesPage = () => {
                   placeholder="Write a message..."
                   maxLength={2000}
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={handleTextChange}
                 />
                 <button
                   type="submit"

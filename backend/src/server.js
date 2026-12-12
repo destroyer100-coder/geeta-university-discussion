@@ -1,5 +1,7 @@
+import http from 'http';
 import app from './app.js';
 import { connectDB } from './config/db.js';
+import { initSocket } from './config/socket.js';
 import { EMAIL_VERIFICATION_REQUIRED, PORT } from './config/env.js';
 import { User } from './models/User.js';
 
@@ -19,7 +21,9 @@ const startServer = async () => {
       }
     }
 
-    const server = app.listen(PORT, () => {
+    const server = http.createServer(app);
+    initSocket(server);
+    server.listen(PORT, () => {
       console.log(`====================================================`);
       console.log(`Geeta University Discussion Platform Backend`);
       console.log(`Server running on: http://localhost:${PORT}`);
